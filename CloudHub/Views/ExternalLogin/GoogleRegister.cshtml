@@ -1,0 +1,416 @@
+﻿@model CloudHub.Models.ViewModels.GoogleRegisterViewModel
+@using CloudHub.Models
+@using System.Collections.Generic
+@using System.Globalization
+@using System.Linq
+
+@{
+    ViewBag.Title = "Complete Google Registration";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+
+    var plans = (ViewBag.Plans as IEnumerable<HostingPlan> ?? new List<HostingPlan>())
+        .OrderBy(p => p.DisplayOrder)
+        .ToList();
+
+    int? selectedPlanId = Model != null
+        ? Model.SelectedPlanId
+        : null;
+
+    // Pre-select the cheapest (free) plan when nothing valid is selected
+    HostingPlan freePlan = plans.OrderBy(p => p.MonthlyPrice).FirstOrDefault();
+
+    if ((!selectedPlanId.HasValue || !plans.Any(p => p.HostingPlanId == selectedPlanId.Value))
+        && freePlan != null)
+    {
+        selectedPlanId = freePlan.HostingPlanId;
+    }
+
+    HostingPlan selectedPlan = plans.FirstOrDefault(p => p.HostingPlanId == selectedPlanId);
+
+    string accountType = Model != null && !string.IsNullOrEmpty(Model.AccountType)
+        ? Model.AccountType
+        : "Individual";
+
+    // R99 or R99.50
+    Func<decimal, string> money = amount =>
+        "R" + (amount == Math.Floor(amount)
+            ? amount.ToString("0", CultureInfo.InvariantCulture)
+            : amount.ToString("0.00", CultureInfo.InvariantCulture));
+
+    var accountTypes = new[]
+    {
+        new { Value = "Individual", Icon = "fa-user-gear",      Title = "Developer", Text = "Personal or freelance projects" },
+        new { Value = "Student",    Icon = "fa-graduation-cap", Title = "Student",   Text = "Coursework and portfolios" },
+        new { Value = "Business",   Icon = "fa-building",       Title = "Business",  Text = "Company or client applications" }
+    };
+
+    string typeLabel = accountTypes.First(t => t.Value == accountType).Title;
+}
+
+<section class="gr-page">
+    <div class="gr-shell">
+
+        @* ======================= LEFT: FORM ======================= *@
+        <main class="gr-card">
+
+            <p class="gr-eyebrow">CLOUDHUB / GOOGLE SIGN-UP</p>
+            <h1>Complete your account</h1>
+            <p class="gr-lead">
+                Your Google account is connected. Add a few details and choose a hosting plan to finish.
+            </p>
+
+            <div class="gr-account">
+                <span class="gr-g" aria-hidden="true">
+                    <svg viewBox="0 0 48 48">
+                        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+                        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+                        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+                    </svg>
+                </span>
+                <span class="gr-account-text">
+                    <small>Google account</small>
+                    <strong>@ViewBag.GoogleEmail</strong>
+                </span>
+                <span class="gr-connected"><i class="fas fa-circle-check"></i> Connected</span>
+            </div>
+
+            @using (Html.BeginForm(
+                "GoogleRegister",
+                "ExternalLogin",
+                FormMethod.Post,
+                new { id = "googleRegisterForm", novalidate = "novalidate" }))
+            {
+                @Html.AntiForgeryToken()
+
+                @Html.ValidationSummary(true, "", new { @class = "gr-alert", role = "alert" })
+
+                @* ---------- 1. Your details ---------- *@
+                <div class="gr-section">
+                    <div class="gr-section-head">
+                        <span class="gr-num">1</span>
+                        <h2>Your details</h2>
+                    </div>
+
+                    <div class="gr-row">
+                        <div class="gr-field">
+                            @Html.LabelFor(m => m.FirstName, "First name")
+                            <div class="gr-input-wrap">
+                                <i class="far fa-user"></i>
+                                @Html.TextBoxFor(m => m.FirstName, new
+                                {
+                                    @class = "gr-input",
+                                    autocomplete = "given-name",
+                                    placeholder = "John",
+                                    required = "required"
+                                })
+                            </div>
+                            @Html.ValidationMessageFor(m => m.FirstName, "", new { @class = "gr-error" })
+                        </div>
+
+                        <div class="gr-field">
+                            @Html.LabelFor(m => m.LastName, "Last name")
+                            <div class="gr-input-wrap">
+                                <i class="far fa-user"></i>
+                                @Html.TextBoxFor(m => m.LastName, new
+                                {
+                                    @class = "gr-input",
+                                    autocomplete = "family-name",
+                                    placeholder = "Smith",
+                                    required = "required"
+                                })
+                            </div>
+                            @Html.ValidationMessageFor(m => m.LastName, "", new { @class = "gr-error" })
+                        </div>
+                    </div>
+
+                    <div class="gr-field">
+                        @Html.LabelFor(m => m.PhoneNumber, "Phone number")
+                        <div class="gr-input-wrap">
+                            <i class="fas fa-phone"></i>
+                            @Html.TextBoxFor(m => m.PhoneNumber, new
+                            {
+                                @class = "gr-input",
+                                type = "tel",
+                                placeholder = "082 123 4567",
+                                autocomplete = "tel",
+                                required = "required"
+                            })
+                        </div>
+                        @Html.ValidationMessageFor(m => m.PhoneNumber, "", new { @class = "gr-error" })
+                    </div>
+                </div>
+
+                @* ---------- 2. Account type ---------- *@
+                <div class="gr-section">
+                    <div class="gr-section-head">
+                        <span class="gr-num">2</span>
+                        <h2>How will you use CloudHub?</h2>
+                    </div>
+
+                    <div class="gr-types" role="radiogroup" aria-label="Account type">
+                        @foreach (var t in accountTypes)
+                        {
+                            <label class="gr-type">
+                                <input type="radio" name="AccountType" id="AccountType_@t.Value"
+                                       value="@t.Value" checked="@(accountType == t.Value)" required="required" />
+                                <span class="gr-box">
+                                    <i class="fas @t.Icon"></i>
+                                    <strong>@t.Title</strong>
+                                    <small>@t.Text</small>
+                                </span>
+                            </label>
+                        }
+                    </div>
+                    @Html.ValidationMessageFor(m => m.AccountType, "", new { @class = "gr-error" })
+
+                    <div class="gr-field gr-org" id="organisationField" hidden>
+                        <label for="OrganisationName" id="orgLabel">Organisation name</label>
+                        <div class="gr-input-wrap">
+                            <i class="far fa-building"></i>
+                            @Html.TextBoxFor(m => m.OrganisationName, new
+                            {
+                                @class = "gr-input",
+                                placeholder = "Company or institution",
+                                autocomplete = "organization"
+                            })
+                        </div>
+                        @Html.ValidationMessageFor(m => m.OrganisationName, "", new { @class = "gr-error" })
+                    </div>
+                </div>
+
+                @* ---------- 3. Plan ---------- *@
+                <div class="gr-section">
+                    <div class="gr-section-head">
+                        <span class="gr-num">3</span>
+                        <h2>Choose your hosting plan</h2>
+                    </div>
+
+                    <p class="gr-hint">
+                        The free plan starts straight away. Paid plans become active once your payment is confirmed.
+                    </p>
+
+                    @if (!plans.Any())
+                    {
+                        <div class="gr-alert">No hosting plans are available right now. Please try again later.</div>
+                    }
+
+                    <div class="gr-plans" role="radiogroup" aria-label="Hosting plan">
+                        @foreach (var plan in plans)
+                        {
+                            <label class="gr-plan">
+                                <input type="radio" name="SelectedPlanId" id="SelectedPlanId_@plan.HostingPlanId"
+                                       value="@plan.HostingPlanId"
+                                       data-name="@plan.Name"
+                                       data-price="@plan.MonthlyPrice.ToString("0.##", CultureInfo.InvariantCulture)"
+                                       checked="@(selectedPlanId == plan.HostingPlanId)"
+                                       required="required" />
+
+                                <span class="gr-box">
+                                    @if (plan.IsFeatured)
+                                    {
+                                        <span class="gr-badge">Most popular</span>
+                                    }
+
+                                    <span class="gr-radio" aria-hidden="true"></span>
+
+                                    <span class="gr-plan-name">@plan.Name</span>
+
+                                    <span class="gr-plan-price">
+                                        @if (plan.MonthlyPrice == 0)
+                                        {
+                                            <strong>Free</strong>
+                                        }
+                                        else
+                                        {
+                                            <strong>@money(plan.MonthlyPrice)</strong><text> / month</text>
+                                        }
+                                    </span>
+
+                                    <span class="gr-plan-tag">@plan.Tagline</span>
+
+                                    <span class="gr-plan-list">
+                                        @foreach (var feature in plan.FeatureList.Take(4))
+                                        {
+                                            <span><i class="fas fa-check"></i>@feature</span>
+                                        }
+                                    </span>
+                                </span>
+                            </label>
+                        }
+                    </div>
+                    @Html.ValidationMessageFor(m => m.SelectedPlanId, "", new { @class = "gr-error" })
+                </div>
+
+                @* ---------- Terms and submit ---------- *@
+                <div class="gr-terms">
+                    <label for="AcceptTerms">
+                        @Html.CheckBoxFor(m => m.AcceptTerms, new { required = "required" })
+                        <span>
+                            I agree to the
+                            <a href="@Url.Action("Terms", "Legal")" target="_blank" rel="noopener">Terms and Conditions</a>
+                            and the
+                            <a href="@Url.Action("Privacy", "Legal")" target="_blank" rel="noopener">Privacy Policy</a>.
+                        </span>
+                    </label>
+                    @Html.ValidationMessageFor(m => m.AcceptTerms, "", new { @class = "gr-error" })
+                </div>
+
+                <button type="submit" class="gr-submit" id="googleSubmit" disabled="@(!plans.Any())">
+                    <span class="gr-spinner" aria-hidden="true"></span>
+                    <span id="googleSubmitText">Create my CloudHub account</span>
+                </button>
+
+                <p class="gr-secure"><i class="fas fa-lock"></i> Your Google password is never shared with CloudHub.</p>
+            }
+        </main>
+
+        @* ======================= RIGHT: SUMMARY ======================= *@
+        <aside class="gr-aside" aria-label="Your selection">
+            <h2>Your selection</h2>
+
+            <p class="gr-sum-plan" id="sumPlan">@(selectedPlan != null ? selectedPlan.Name : "No plan")</p>
+
+            <p class="gr-sum-price" id="sumPrice" aria-live="polite">
+                @if (selectedPlan != null && selectedPlan.MonthlyPrice > 0)
+                {
+                    <strong>@money(selectedPlan.MonthlyPrice)</strong><text> / month</text>
+                }
+                else
+                {
+                    <strong>Free</strong>
+                }
+            </p>
+
+            <div class="gr-sum-row">
+                <span>Account</span>
+                <strong id="sumType">@typeLabel</strong>
+            </div>
+            <div class="gr-sum-row">
+                <span>Plan starts</span>
+                <strong id="sumStart">@(selectedPlan != null && selectedPlan.MonthlyPrice > 0 ? "After payment" : "Straight away")</strong>
+            </div>
+
+            <p class="gr-sum-note" id="sumNote">
+                <i class="fas fa-circle-info"></i>
+                <span>
+                    @if (selectedPlan != null && selectedPlan.MonthlyPrice > 0)
+                    {
+                        <text>You stay on the free Starter plan until Paystack confirms your payment. You can change plans later.</text>
+                    }
+                    else
+                    {
+                        <text>No card needed. You can upgrade at any time from your dashboard.</text>
+                    }
+                </span>
+            </p>
+
+            <ul class="gr-benefits">
+                <li><i class="fas fa-circle-check"></i>Sign in securely with Google</li>
+                <li><i class="fas fa-circle-check"></i>Deploy from GitHub, Visual Studio or ZIP</li>
+                <li><i class="fas fa-circle-check"></i>Pay securely through Paystack</li>
+                <li><i class="fas fa-circle-check"></i>Prices in rand, upgrade anytime</li>
+            </ul>
+        </aside>
+
+    </div>
+</section>
+
+@section scripts {
+    <script>
+        (function () {
+            var form = document.getElementById('googleRegisterForm');
+            if (!form) { return; }
+
+            var submit = document.getElementById('googleSubmit');
+            var submitText = document.getElementById('googleSubmitText');
+            var orgField = document.getElementById('organisationField');
+            var orgInput = document.getElementById('OrganisationName');
+            var orgLabel = document.getElementById('orgLabel');
+
+            function checked(name) {
+                return form.querySelector('input[name="' + name + '"]:checked');
+            }
+
+            // Organisation: required for Business, optional for Student, hidden for Developer
+            function updateOrganisation() {
+                var t = checked('AccountType');
+                var type = t ? t.value : '';
+
+                orgField.hidden = !type || type === 'Individual';
+                orgInput.required = type === 'Business';
+
+                if (type === 'Business') {
+                    orgLabel.textContent = 'Organisation name';
+                    orgInput.placeholder = 'Company name';
+                } else if (type === 'Student') {
+                    orgLabel.textContent = 'Institution (optional)';
+                    orgInput.placeholder = 'University or college';
+                }
+
+                if (type === 'Individual') { orgInput.value = ''; }
+            }
+
+            // Live summary beside the form
+            function updateSummary() {
+                var typeNames = { Individual: 'Developer', Student: 'Student', Business: 'Business' };
+                var t = checked('AccountType');
+                var p = checked('SelectedPlanId');
+
+                document.getElementById('sumType').textContent = t ? (typeNames[t.value] || t.value) : '';
+
+                if (!p) { return; }
+
+                var price = parseFloat(p.getAttribute('data-price')) || 0;
+                var priceBox = document.getElementById('sumPrice');
+
+                document.getElementById('sumPlan').textContent = p.getAttribute('data-name');
+
+                if (price > 0) {
+                    var amount = (price % 1 === 0) ? price.toString() : price.toFixed(2);
+                    priceBox.innerHTML = '<strong>R' + amount + '</strong> / month';
+                } else {
+                    priceBox.innerHTML = '<strong>Free</strong>';
+                }
+
+                document.getElementById('sumStart').textContent = price > 0 ? 'After payment' : 'Straight away';
+
+                document.getElementById('sumNote').lastElementChild.textContent = price > 0
+                    ? 'You stay on the free Starter plan until Paystack confirms your payment. You can change plans later.'
+                    : 'No card needed. You can upgrade at any time from your dashboard.';
+            }
+
+            form.addEventListener('change', function (e) {
+                if (e.target.name === 'AccountType') { updateOrganisation(); }
+                updateSummary();
+            });
+
+            // Show field errors only after the first attempt to submit
+            form.addEventListener('submit', function (e) {
+                form.classList.add('gr-validated');
+
+                if (!form.checkValidity()) {
+                    e.preventDefault();
+                    var firstBad = form.querySelector(':invalid');
+                    if (firstBad) { firstBad.focus(); }
+                    return;
+                }
+
+                // Stops a second click while the account is being created
+                submit.classList.add('is-loading');
+                submit.disabled = true;
+                submitText.textContent = 'Creating your account...';
+            });
+
+            // Back button restores the page from cache
+            window.addEventListener('pageshow', function () {
+                submit.classList.remove('is-loading');
+                submit.disabled = false;
+                submitText.textContent = 'Create my CloudHub account';
+            });
+
+            updateOrganisation();
+            updateSummary();
+        })();
+    </script>
+}

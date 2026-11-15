@@ -1,0 +1,35 @@
+﻿@{
+    ViewBag.Title = "Registration Complete";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<link rel="stylesheet" href="@Url.Content("~/Content/cloudhub-flow.css")" />
+
+<main class="cf-page">
+    <div class="cf-card cf-card-center cf-rise">
+
+        <div class="cf-badge cf-badge-ok" aria-hidden="true">
+            <svg class="cf-check" viewBox="0 0 52 52">
+                <circle cx="26" cy="26" r="24" />
+                <path d="M15 27l8 8 14-16" />
+            </svg>
+        </div>
+
+        <p class="cf-eyebrow">CLOUDHUB / ACCOUNT</p>
+        <h1>Account registered successfully</h1>
+        <p class="cf-lead" role="status">@ViewBag.SuccessMessage</p>
+
+        <ul class="cf-checklist cf-stagger">
+            <li><i class="fas fa-check"></i> Your account has been created</li>
+            <li><i class="fas fa-check"></i> Your email address is verified</li>
+            <li><i class="fas fa-check"></i> You can sign in with your email and password</li>
+        </ul>
+
+        <div class="cf-actions">
+            <a class="cf-btn cf-btn-primary" href="@Url.Action("Login", "CustomerAccount")">
+                Continue to login <i class="fas fa-arrow-right"></i>
+            </a>
+            <a class="cf-btn cf-btn-ghost" href="@Url.Action("Index", "Home")">Back to home</a>
+        </div>
+    </div>
+</main>

@@ -1,0 +1,73 @@
+﻿
+@model CloudHub.Models.ViewModels.ContinueRegistrationViewModel
+
+@{
+    ViewBag.Title = "Continue Registration";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+
+}
+<link rel="stylesheet"
+      href="@Url.Content("~/Content/cloudhub-otp.css")" />
+
+<section class="otp-page">
+    <div class="otp-card">
+
+        <div class="otp-icon">
+            <i class="fas fa-envelope"></i>
+        </div>
+
+        <div class="otp-heading">
+            <span class="otp-eyebrow">CLOUDHUB ACCOUNT</span>
+            <h1>Continue registration</h1>
+
+            <p>
+                Enter the email address you used
+                when creating your CloudHub account.
+            </p>
+        </div>
+
+        @using (Html.BeginForm(
+            "ContinueRegistration",
+            "CustomerAccount",
+            FormMethod.Post))
+        {
+            @Html.AntiForgeryToken()
+
+            @Html.ValidationSummary(
+                               true,
+                               "",
+                               new { @class = "otp-error" })
+
+            <div class="otp-field">
+                @Html.LabelFor(m => m.EmailAddress)
+
+                @Html.TextBoxFor(
+                                   m => m.EmailAddress,
+                                   new
+                                   {
+                                       @class = "otp-input recovery-email",
+                                       type = "email",
+                                       autocomplete = "email",
+                                       placeholder = "you@example.com"
+                                   })
+
+                @Html.ValidationMessageFor(
+                                   m => m.EmailAddress,
+                                   "",
+                                   new { @class = "otp-error" })
+            </div>
+
+            <button type="submit"
+                    class="otp-primary-btn">
+                Continue registration
+                <i class="fas fa-arrow-right"></i>
+            </button>
+        }
+
+        <a class="otp-back"
+           href="@Url.Action("Login", "CustomerAccount")">
+            Back to login
+        </a>
+
+    </div>
+</section>

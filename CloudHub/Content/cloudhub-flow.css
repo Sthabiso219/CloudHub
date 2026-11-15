@@ -1,0 +1,831 @@
+﻿/* ==========================================================================
+   CloudHub account-flow pages: registration complete, checkout, confirmation.
+   Everything is scoped with the cf- prefix.
+   ========================================================================== */
+
+.cf-page {
+    --cf-ink: #1d2125;
+    --cf-dark: #25292d;
+    --cf-muted: #5b6470;
+    --cf-line: #e4e7ea;
+    --cf-soft: #f5f6f8;
+    --cf-ok: #1f9d63;
+    --cf-ok-soft: #e7f6ee;
+    --cf-warn: #b7791f;
+    --cf-warn-soft: #fdf3e0;
+    --cf-bad: #c53030;
+    --cf-bad-soft: #fdecec;
+    min-height: calc(100vh - 140px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 56px 20px;
+    color: var(--cf-ink);
+    background: radial-gradient(900px 420px at 85% -10%, rgba(37, 41, 45, 0.07), transparent 60%), linear-gradient(180deg, #fafafa 0%, #eef0f2 100%);
+}
+
+/* ---------------- Cards ---------------- */
+.cf-card {
+    width: 100%;
+    padding: 40px 36px;
+    background: #ffffff;
+    border: 1px solid var(--cf-line);
+    border-radius: 18px;
+    box-shadow: 0 18px 50px -22px rgba(0, 0, 0, 0.22);
+}
+
+.cf-card-center {
+    max-width: 520px;
+    text-align: center;
+}
+
+.cf-eyebrow {
+    margin: 0 0 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    color: var(--cf-muted);
+}
+
+.cf-card h1 {
+    margin: 0 0 10px;
+    font-size: 27px;
+    font-weight: 780;
+    letter-spacing: -0.4px;
+    line-height: 1.2;
+    color: var(--cf-ink);
+}
+
+.cf-lead {
+    margin: 0 0 24px;
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--cf-muted);
+}
+
+/* ---------------- Status badge ---------------- */
+.cf-badge {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+    margin: 0 auto 24px;
+    border-radius: 50%;
+    font-size: 30px;
+    animation: cf-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+
+    .cf-badge::after {
+        content: "";
+        position: absolute;
+        inset: -9px;
+        border: 2px solid currentColor;
+        border-radius: 50%;
+        opacity: 0;
+    }
+
+.cf-badge-ok {
+    color: var(--cf-ok);
+    background: var(--cf-ok-soft);
+}
+
+    .cf-badge-ok::after {
+        animation: cf-ring 1.4s 0.9s ease-out 1 both;
+    }
+
+.cf-badge-warn {
+    color: var(--cf-warn);
+    background: var(--cf-warn-soft);
+}
+
+    .cf-badge-warn::after {
+        animation: cf-ring 2.4s 0.8s ease-out infinite;
+    }
+
+.cf-badge-bad {
+    color: var(--cf-bad);
+    background: var(--cf-bad-soft);
+}
+
+/* Animated check mark (inline SVG) */
+.cf-check {
+    width: 52px;
+    height: 52px;
+}
+
+    .cf-check circle {
+        fill: none;
+        stroke: var(--cf-ok);
+        stroke-width: 2.5;
+        stroke-dasharray: 151;
+        stroke-dashoffset: 151;
+        animation: cf-draw 0.7s 0.25s ease forwards;
+    }
+
+    .cf-check path {
+        fill: none;
+        stroke: var(--cf-ok);
+        stroke-width: 3.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 40;
+        stroke-dashoffset: 40;
+        animation: cf-draw 0.4s 0.85s ease forwards;
+    }
+
+/* ---------------- Buttons ---------------- */
+.cf-actions {
+    display: grid;
+    gap: 10px;
+    margin-top: 26px;
+}
+
+.cf-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 14px 22px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.cf-btn-primary {
+    background: var(--cf-dark);
+    color: #ffffff;
+}
+
+    .cf-btn-primary:hover {
+        background: #343a40;
+        color: #ffffff;
+        transform: translateY(-1px);
+        box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.5);
+    }
+
+    .cf-btn-primary:active {
+        transform: translateY(0);
+    }
+
+.cf-btn-ghost {
+    background: #ffffff;
+    color: var(--cf-ink);
+    border-color: #cfd4d9;
+}
+
+    .cf-btn-ghost:hover {
+        background: var(--cf-soft);
+        color: var(--cf-ink);
+        border-color: #b6bcc3;
+    }
+
+.cf-btn i {
+    transition: transform 0.2s ease;
+}
+
+.cf-btn:hover i.fa-arrow-right {
+    transform: translateX(4px);
+}
+
+.cf-btn:focus-visible,
+.cf-link:focus-visible {
+    outline: 3px solid #6c9bff;
+    outline-offset: 2px;
+}
+
+.cf-spinner {
+    display: none;
+    width: 17px;
+    height: 17px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: cf-spin 0.7s linear infinite;
+}
+
+.cf-btn.is-loading {
+    pointer-events: none;
+    opacity: 0.88;
+}
+
+    .cf-btn.is-loading .cf-spinner {
+        display: inline-block;
+    }
+
+    .cf-btn.is-loading i {
+        display: none;
+    }
+
+.cf-link {
+    color: var(--cf-dark);
+    font-weight: 650;
+}
+
+.cf-help {
+    margin: 22px 0 0;
+    font-size: 13px;
+    color: var(--cf-muted);
+}
+
+/* ---------------- Small checklist (registration complete) ---------------- */
+.cf-checklist {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 18px 20px;
+    list-style: none;
+    text-align: left;
+    background: var(--cf-soft);
+    border-radius: 12px;
+    font-size: 14px;
+}
+
+    .cf-checklist li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .cf-checklist i {
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--cf-ok-soft);
+        color: var(--cf-ok);
+        font-size: 11px;
+    }
+
+/* ---------------- Checkout layout ---------------- */
+.cf-checkout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 24px;
+    width: 100%;
+    max-width: 960px;
+    align-items: start;
+}
+
+.cf-secure {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--cf-soft);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--cf-muted);
+}
+
+.cf-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.cf-options {
+    display: grid;
+    gap: 12px;
+    margin: 0 0 22px;
+    padding: 0;
+    border: 0;
+}
+
+.cf-option {
+    position: relative;
+    display: block;
+    margin: 0;
+    cursor: pointer;
+}
+
+    .cf-option input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+.cf-option-box {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    background: #ffffff;
+    border: 1.5px solid #d6dbe0;
+    border-radius: 12px;
+    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.cf-option:hover .cf-option-box {
+    border-color: #aeb5bd;
+    transform: translateY(-1px);
+}
+
+.cf-option input:checked + .cf-option-box {
+    border-color: var(--cf-dark);
+    background: #fafbfb;
+    box-shadow: 0 0 0 4px rgba(37, 41, 45, 0.08);
+}
+
+.cf-option input:focus-visible + .cf-option-box {
+    outline: 3px solid #6c9bff;
+    outline-offset: 2px;
+}
+
+.cf-option-icon {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--cf-soft);
+    font-size: 19px;
+    color: var(--cf-dark);
+    transition: background 0.18s ease, color 0.18s ease;
+}
+
+.cf-option input:checked + .cf-option-box .cf-option-icon {
+    background: var(--cf-dark);
+    color: #ffffff;
+}
+
+.cf-option-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+    .cf-option-text strong {
+        display: block;
+        font-size: 15px;
+        color: var(--cf-ink);
+    }
+
+    .cf-option-text small {
+        display: block;
+        margin-top: 2px;
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: var(--cf-muted);
+    }
+
+.cf-radio {
+    flex: 0 0 auto;
+    position: relative;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #b6bcc3;
+    border-radius: 50%;
+    transition: border-color 0.18s ease;
+}
+
+    .cf-radio::after {
+        content: "";
+        position: absolute;
+        inset: 3px;
+        border-radius: 50%;
+        background: var(--cf-dark);
+        transform: scale(0);
+        transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+    }
+
+.cf-option input:checked + .cf-option-box .cf-radio {
+    border-color: var(--cf-dark);
+}
+
+    .cf-option input:checked + .cf-option-box .cf-radio::after {
+        transform: scale(1);
+    }
+
+.cf-trust {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 18px;
+    margin: 18px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+    color: var(--cf-muted);
+}
+
+    .cf-trust i {
+        margin-right: 6px;
+        color: var(--cf-ok);
+    }
+
+.cf-alert {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding: 12px 14px;
+    border: 1px solid #f3b6bd;
+    border-radius: 10px;
+    background: var(--cf-bad-soft);
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #8f1d1d;
+}
+
+    .cf-alert i {
+        margin-top: 2px;
+    }
+
+/* ---------------- Order summary ---------------- */
+.cf-summary {
+    position: sticky;
+    top: 24px;
+    padding: 30px 28px;
+}
+
+    .cf-summary h2 {
+        margin: 0 0 18px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 1.3px;
+        text-transform: uppercase;
+        color: var(--cf-muted);
+    }
+
+.cf-plan-name {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 780;
+    letter-spacing: -0.3px;
+}
+
+.cf-plan-desc {
+    margin: 4px 0 18px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--cf-muted);
+}
+
+.cf-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 9px 0;
+    font-size: 14px;
+}
+
+    .cf-row span {
+        color: var(--cf-muted);
+    }
+
+    .cf-row strong {
+        text-align: right;
+        font-weight: 650;
+        color: var(--cf-ink);
+        word-break: break-word;
+    }
+
+.cf-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 14px;
+    margin-top: 10px;
+    padding-top: 16px;
+    border-top: 1px dashed #cfd4d9;
+}
+
+    .cf-total span {
+        font-size: 14px;
+        font-weight: 650;
+    }
+
+    .cf-total strong {
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: -0.6px;
+    }
+
+.cf-note {
+    display: flex;
+    gap: 10px;
+    margin: 18px 0 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--cf-soft);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--cf-muted);
+}
+
+    .cf-note i {
+        margin-top: 2px;
+        color: var(--cf-dark);
+    }
+
+/* ---------------- Confirmation: details and timeline ---------------- */
+.cf-details {
+    margin: 0 0 22px;
+    padding: 6px 20px;
+    text-align: left;
+    background: var(--cf-soft);
+    border-radius: 12px;
+}
+
+    .cf-details .cf-row + .cf-row {
+        border-top: 1px solid var(--cf-line);
+    }
+
+.cf-pill {
+    display: inline-block;
+    padding: 3px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.cf-pill-ok {
+    background: var(--cf-ok-soft);
+    color: #146c43;
+}
+
+.cf-pill-warn {
+    background: var(--cf-warn-soft);
+    color: #8a5a10;
+}
+
+.cf-pill-bad {
+    background: var(--cf-bad-soft);
+    color: #8f1d1d;
+}
+
+.cf-timeline {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-align: left;
+}
+
+    .cf-timeline li {
+        position: relative;
+        display: flex;
+        gap: 14px;
+        padding-bottom: 20px;
+    }
+
+        .cf-timeline li:last-child {
+            padding-bottom: 0;
+        }
+
+        .cf-timeline li:not(:last-child)::before {
+            content: "";
+            position: absolute;
+            left: 14px;
+            top: 30px;
+            bottom: 2px;
+            width: 2px;
+            background: var(--cf-line);
+        }
+
+        .cf-timeline li.is-done:not(:last-child)::before {
+            background: var(--cf-ok);
+        }
+
+.cf-dot {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid var(--cf-line);
+    background: #ffffff;
+    font-size: 12px;
+    color: #98a0a8;
+}
+
+.is-done .cf-dot {
+    border-color: var(--cf-ok);
+    background: var(--cf-ok);
+    color: #ffffff;
+}
+
+.is-wait .cf-dot {
+    border-color: var(--cf-warn);
+    color: var(--cf-warn);
+    animation: cf-blink 1.6s ease-in-out infinite;
+}
+
+.is-bad .cf-dot {
+    border-color: var(--cf-bad);
+    background: var(--cf-bad);
+    color: #ffffff;
+}
+
+.cf-timeline strong {
+    display: block;
+    font-size: 14px;
+    color: var(--cf-ink);
+}
+
+.cf-timeline small {
+    display: block;
+    margin-top: 1px;
+    font-size: 12.5px;
+    color: var(--cf-muted);
+}
+
+.cf-steps-box {
+    margin: 0 0 22px;
+    padding: 20px;
+    background: var(--cf-soft);
+    border-radius: 12px;
+}
+
+/* ---------------- Entrance animation ---------------- */
+.cf-rise {
+    animation: cf-rise 0.6s var(--d, 0s) cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.cf-stagger > * {
+    animation: cf-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+    .cf-stagger > *:nth-child(1) {
+        animation-delay: 0.30s;
+    }
+
+    .cf-stagger > *:nth-child(2) {
+        animation-delay: 0.40s;
+    }
+
+    .cf-stagger > *:nth-child(3) {
+        animation-delay: 0.50s;
+    }
+
+    .cf-stagger > *:nth-child(4) {
+        animation-delay: 0.60s;
+    }
+
+    .cf-stagger > *:nth-child(5) {
+        animation-delay: 0.70s;
+    }
+
+@keyframes cf-rise {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes cf-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes cf-draw {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes cf-ring {
+    0% {
+        opacity: 0.55;
+        transform: scale(0.9);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(1.35);
+    }
+}
+
+@keyframes cf-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes cf-blink {
+    0%, 100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.45;
+    }
+}
+
+/* ---------------- Responsive ---------------- */
+@media (max-width: 899px) {
+    .cf-checkout {
+        grid-template-columns: 1fr;
+        max-width: 560px;
+    }
+
+    .cf-summary {
+        position: static;
+        order: -1;
+    }
+}
+
+@media (max-width: 575px) {
+    .cf-page {
+        align-items: flex-start;
+        padding: 28px 14px 40px;
+    }
+
+    .cf-card {
+        padding: 28px 20px;
+        border-radius: 16px;
+    }
+
+    .cf-summary {
+        padding: 24px 20px;
+    }
+
+    .cf-card h1 {
+        font-size: 23px;
+    }
+
+    .cf-badge {
+        width: 72px;
+        height: 72px;
+        margin-bottom: 20px;
+    }
+
+    .cf-check {
+        width: 44px;
+        height: 44px;
+    }
+
+    .cf-option-box {
+        padding: 14px;
+        gap: 12px;
+    }
+
+    .cf-option-icon {
+        width: 40px;
+        height: 40px;
+    }
+
+    .cf-total strong {
+        font-size: 24px;
+    }
+}
+
+/* ---------------- Reduced motion ---------------- */
+@media (prefers-reduced-motion: reduce) {
+    .cf-rise,
+    .cf-stagger > *,
+    .cf-badge,
+    .cf-badge::after,
+    .is-wait .cf-dot {
+        animation: none !important;
+        opacity: 1;
+        transform: none;
+    }
+
+    .cf-check circle,
+    .cf-check path {
+        animation: none !important;
+        stroke-dashoffset: 0;
+    }
+
+    .cf-btn,
+    .cf-btn i,
+    .cf-option-box,
+    .cf-radio::after {
+        transition: none;
+    }
+}

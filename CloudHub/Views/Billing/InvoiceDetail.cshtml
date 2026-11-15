@@ -1,0 +1,128 @@
+﻿@model CloudHub.Models.ViewModels.InvoiceDetailViewModel
+@using CloudHub.Models
+
+@{
+    ViewBag.Title = "Invoice " + Model.Invoice.InvoiceNumber;
+    ViewBag.TopbarLabel = "Billing";
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+
+    var inv = Model.Invoice;
+
+    Func<InvoiceStatus, string> pillClass = s =>
+    {
+        switch (s)
+        {
+            case InvoiceStatus.Paid: return "acc-pill-ok";
+            case InvoiceStatus.Void: return "acc-pill-muted";
+            default: return "acc-pill-warn";
+        }
+    };
+
+    Func<PaymentTransactionStatus, string> payPillClass = s =>
+    {
+        switch (s)
+        {
+            case PaymentTransactionStatus.Successful: return "acc-pill-ok";
+            case PaymentTransactionStatus.Failed: return "acc-pill-bad";
+            case PaymentTransactionStatus.Abandoned: return "acc-pill-muted";
+            default: return "acc-pill-warn";
+        }
+    };
+}
+
+<link rel="stylesheet" href="@Url.Content("~/Content/cloudhub-account.css")" />
+
+<div class="acc-page">
+
+    <div class="acc-actions" style="justify-content:flex-end;margin-bottom:18px;">
+        <a href="@Url.Action("Invoices", "Billing")" class="acc-btn acc-btn-ghost">
+            <i class="fas fa-arrow-left"></i> All invoices
+        </a>
+    </div>
+
+    <div class="acc-card">
+        <div class="acc-card-body">
+            <div class="acc-head-row" style="margin-bottom:18px;">
+                <div>
+                    <h1 style="margin:0 0 4px;font-size:21px;font-weight:780;">@inv.InvoiceNumber</h1>
+                    <p style="margin:0;font-size:13px;color:var(--acc-muted);">@inv.InvoiceDate.ToString("d MMM yyyy")</p>
+                </div>
+                <span class="acc-pill @pillClass(inv.Status)" style="font-size:12.5px;padding:5px 14px;">@inv.Status</span>
+            </div>
+
+            <div class="acc-row"><span class="acc-row-label">Plan</span><span class="acc-row-value">@inv.PlanName</span></div>
+            <div class="acc-row"><span class="acc-row-label">Description</span><span class="acc-row-value">@inv.Description</span></div>
+            <div class="acc-row"><span class="acc-row-label">Amount</span><span class="acc-row-value">R@(inv.Amount.ToString("0.00")) @inv.Currency</span></div>
+            <div class="acc-row">
+                <span class="acc-row-label">Billed to</span>
+                <span class="acc-row-value">@inv.CustomerName<br /><span style="font-weight:400;color:var(--acc-muted);font-size:12.5px;">@inv.CustomerEmail</span></span>
+            </div>
+            <div class="acc-row"><span class="acc-row-label">Due date</span><span class="acc-row-value">@inv.DueDate.ToString("d MMM yyyy")</span></div>
+
+            @if (inv.PaidAt.HasValue)
+            {
+                <div class="acc-row"><span class="acc-row-label">Paid on</span><span class="acc-row-value">@inv.PaidAt.Value.ToString("d MMM yyyy HH:mm") UTC</span></div>
+            }
+
+            @if (inv.Status == InvoiceStatus.Unpaid)
+            {
+                var latest = Model.Attempts.FirstOrDefault();
+                if (latest != null)
+                {
+                    <div style="margin-top:20px;padding-top:20px;border-top:1px solid var(--acc-line);">
+                        @using (Html.BeginForm("Retry", "Payment", FormMethod.Post, new { id = "retryForm" }))
+                        {
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="reference" value="@latest.Reference" />
+                            <button type="submit" class="acc-btn acc-btn-primary" id="retryBtn">
+                                <span class="acc-spinner" aria-hidden="true"></span>
+                                <i class="fas fa-credit-card"></i>
+                                <span>Pay this invoice</span>
+                            </button>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    @if (Model.Attempts.Count > 0)
+    {
+        <h2 style="margin:28px 0 14px;font-size:15px;font-weight:700;">Payment attempts for this invoice</h2>
+        <div class="acc-card">
+            <div class="acc-table-wrap">
+                <table class="acc-table">
+                    <thead>
+                        <tr>
+                            <th>Reference</th>
+                            <th>Date</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in Model.Attempts)
+                        {
+                            <tr>
+                                <td class="acc-mono">@t.Reference</td>
+                                <td class="acc-muted-cell">@t.CreatedAt.ToString("d MMM yyyy HH:mm")</td>
+                                <td><strong>R@(t.Amount.ToString("0.00"))</strong></td>
+                                <td><span class="acc-pill @payPillClass(t.Status)">@t.Status</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+@section scripts {
+    <script>(function () {
+            var form = document.getElementById('retryForm');
+            var btn = document.getElementById('retryBtn');
+            if (!form || !btn) { return; }
+            form.addEventListener('submit', function () { btn.classList.add('is-loading'); });
+            window.addEventListener('pageshow', function () { btn.classList.remove('is-loading'); });
+        })();</script>
+}

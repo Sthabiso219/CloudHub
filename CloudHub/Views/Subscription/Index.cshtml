@@ -1,0 +1,163 @@
+﻿@model CloudHub.Models.ViewModels.SubscriptionOverviewViewModel
+@using CloudHub.Models
+@using System.Linq
+
+@{
+    ViewBag.Title = "My subscription";
+    ViewBag.TopbarLabel = "Subscription";
+    ViewBag.ActivePage = "subscription";
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+
+    var cur = Model.Current;
+    bool isPaid = cur != null && cur.HostingPlan != null && cur.HostingPlan.MonthlyPrice > 0;
+    string currency = "R";
+}
+
+<div class="sub-page">
+    <div class="sub-page-header">
+        <div>
+            <span class="sub-eyebrow">ACCOUNT / SUBSCRIPTION</span>
+            <h1>My subscription</h1>
+            <p>Manage your hosting plan, usage and upcoming changes.</p>
+        </div>
+        <a class="sub-btn sub-btn-outline" href="@Url.Action("History", "Subscription")">
+            <i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Subscription history
+        </a>
+    </div>
+
+    @if (TempData["SubMessage"] != null)
+    {
+        <div class="sub-notice" role="status"><i class="fas fa-circle-check" aria-hidden="true"></i> @TempData["SubMessage"]</div>
+    }
+    @if (TempData["SubError"] != null)
+    {
+        <div class="sub-notice sub-notice-strong" role="alert"><i class="fas fa-circle-exclamation" aria-hidden="true"></i> @TempData["SubError"]</div>
+    }
+
+    @if (cur == null || cur.HostingPlan == null)
+    {
+        <div class="sub-panel sub-empty"><i class="fas fa-circle-info" aria-hidden="true"></i> We could not find an active plan on your account. Please contact support.</div>
+    }
+    else
+    {
+        <section class="sub-overview" aria-label="Current subscription">
+            <div class="sub-current">
+                <div class="sub-current-top"><span class="sub-overline">YOUR CURRENT PLAN</span><span class="sub-status"><span class="sub-status-dot"></span> @cur.Status</span></div>
+                <h2>@cur.HostingPlan.Name</h2>
+                <div class="sub-current-price"><strong>@currency@(cur.HostingPlan.MonthlyPrice.ToString("0.00"))</strong><span>/ month</span></div>
+                <p>@(isPaid ? "Your hosting subscription is active." : "Your free hosting plan is active.")</p>
+                <div class="sub-current-meta">
+                    <div><span>Started</span><strong>@cur.StartDate.ToString("d MMM yyyy")</strong></div>
+                    <div><span>@(isPaid ? "Next renewal" : "Renewal")</span><strong>@(cur.RenewalDate.HasValue ? cur.RenewalDate.Value.ToString("d MMM yyyy") : "No renewal required")</strong></div>
+                </div>
+            </div>
+            <div class="sub-details">
+                <div class="sub-details-title"><h3>Plan overview</h3><span>Included with your plan</span></div>
+                <div class="sub-metric"><div class="sub-metric-icon"><i class="fas fa-folder" aria-hidden="true"></i></div><div><span>Projects</span><strong>@Model.ProjectCount of @cur.HostingPlan.MaxProjects used</strong></div></div>
+                <div class="sub-metric"><div class="sub-metric-icon"><i class="fas fa-database" aria-hidden="true"></i></div><div><span>Storage allowance</span><strong>@(cur.HostingPlan.StorageMb >= 1024 ? (cur.HostingPlan.StorageMb / 1024m).ToString("0.##") + " GB" : cur.HostingPlan.StorageMb + " MB")</strong></div></div>
+                @if (cur.HostingPlan.FeatureList != null && cur.HostingPlan.FeatureList.Any())
+                {
+                    <div class="sub-includes"><h4>Plan features</h4><ul>@foreach (var feature in cur.HostingPlan.FeatureList.Take(5))
+                    {<li><i class="fas fa-check" aria-hidden="true"></i> @feature</li>}</ul></div>
+                }
+            </div>
+        </section>
+
+        if (cur.CancelAtPeriodEnd)
+        {
+            <section class="sub-notice sub-notice-action" aria-label="Scheduled cancellation">
+                <div><strong><i class="fas fa-calendar-xmark" aria-hidden="true"></i> Cancellation scheduled</strong><p>Your plan ends @(cur.RenewalDate.HasValue ? "on " + cur.RenewalDate.Value.ToString("d MMM yyyy") : "at the end of your billing period"). You will then move to Starter.</p></div>
+                @using (Html.BeginForm("KeepPlan", "Subscription", FormMethod.Post))
+                {@Html.AntiForgeryToken() <button class="sub-btn sub-btn-dark" type="submit">Keep my plan</button>}
+            </section>
+        }
+        else if (cur.ScheduledHostingPlanId.HasValue && Model.ScheduledPlan != null)
+        {
+            <section class="sub-notice sub-notice-action" aria-label="Scheduled downgrade">
+                <div><strong><i class="fas fa-calendar-check" aria-hidden="true"></i> Plan change scheduled</strong><p>You will move to <b>@Model.ScheduledPlan.Name</b> @(cur.RenewalDate.HasValue ? "on " + cur.RenewalDate.Value.ToString("d MMM yyyy") : "at your next renewal"). Your current plan stays active until then.</p></div>
+                @using (Html.BeginForm("KeepPlan", "Subscription", FormMethod.Post))
+                {@Html.AntiForgeryToken() <button class="sub-btn sub-btn-dark" type="submit">Keep my plan</button>}
+            </section>
+        }
+
+        if (Model.PendingInvoice != null)
+        {
+            <section class="sub-panel sub-payment" aria-label="Pending payment">
+                <div class="sub-section-heading"><div><span class="sub-eyebrow">ACTION REQUIRED</span><h2>Payment awaiting confirmation</h2><p>Your requested plan will activate only after payment is verified.</p></div><span class="sub-pill">Pending</span></div>
+                <div class="sub-payment-details"><span>Plan <strong>@(Model.Pending != null && Model.Pending.HostingPlan != null ? Model.Pending.HostingPlan.Name : Model.PendingInvoice.PlanName)</strong></span><span>Invoice <strong>@Model.PendingInvoice.InvoiceNumber</strong></span><span>Amount <strong>R@(Model.PendingInvoice.Amount.ToString("0.00"))</strong></span></div>
+                <div class="sub-actions">
+                    @if (Model.PendingPayment != null)
+                    {
+                        using (Html.BeginForm("Retry", "Payment", FormMethod.Post))
+                        {
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="reference" value="@Model.PendingPayment.Reference" />
+                            <button class="sub-btn sub-btn-dark" type="submit"><i class="fas fa-credit-card" aria-hidden="true"></i> Review / complete payment</button>
+                        }
+                    }
+                    @using (Html.BeginForm("CancelPending", "Subscription", FormMethod.Post))
+                    {
+                        @Html.AntiForgeryToken()
+                        <button class="sub-btn sub-btn-outline" type="submit">Cancel pending upgrade</button>
+                    }
+                </div>
+            </section>
+        }
+
+        if (Model.UpgradePlans != null && Model.UpgradePlans.Count > 0)
+        {
+            <section class="sub-section" aria-labelledby="sub-upgrade-title">
+                <div class="sub-section-heading"><div><span class="sub-eyebrow">GROW WITH CLOUDHUB</span><h2 id="sub-upgrade-title">Upgrade your plan</h2><p>More capacity for your projects and deployments.</p></div></div>
+                <div class="sub-plan-grid">
+                    @foreach (var plan in Model.UpgradePlans)
+                    {
+                        <article class="sub-plan-card">
+                            <div class="sub-plan-card-head"><h3>@plan.Name</h3><p>@plan.Tagline</p></div>
+                            <div class="sub-plan-price"><strong>R@(plan.MonthlyPrice.ToString("0.00"))</strong><span>/ month</span></div>
+                            <div class="sub-plan-limits"><span><i class="fas fa-folder" aria-hidden="true"></i> @plan.MaxProjects @(plan.MaxProjects == 1 ? "project" : "projects")</span><span><i class="fas fa-database" aria-hidden="true"></i> @(plan.StorageMb >= 1024 ? (plan.StorageMb / 1024m).ToString("0.##") + " GB" : plan.StorageMb + " MB") storage</span></div>
+                            @if (plan.FeatureList != null)
+                            {<ul class="sub-plan-features">@foreach (var feature in plan.FeatureList.Take(5))
+                                {<li><i class="fas fa-check" aria-hidden="true"></i> @feature</li>}</ul>}
+                            <a class="sub-btn sub-btn-dark sub-btn-full" href="@Url.Action("ChangePlan", "Subscription", new { planId = plan.HostingPlanId })">Choose @plan.Name <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+
+        if (isPaid && Model.DowngradePlans != null && Model.DowngradePlans.Count > 0)
+        {
+            <section class="sub-section" aria-labelledby="sub-downgrade-title">
+                <div class="sub-section-heading"><div><span class="sub-eyebrow">OTHER OPTIONS</span><h2 id="sub-downgrade-title">Move to a smaller plan</h2><p>Changes are scheduled for your renewal date. Your current plan remains active until then.</p></div></div>
+                <div class="sub-panel sub-downgrade-list">
+                    @foreach (var plan in Model.DowngradePlans)
+                    {
+                        bool blocked = Model.BlockedPlans != null && Model.BlockedPlans.ContainsKey(plan.HostingPlanId);
+                        <div class="sub-downgrade-row">
+                            <div class="sub-downgrade-info"><h3>@plan.Name</h3><p>R@(plan.MonthlyPrice.ToString("0.00")) / month <span class="sub-dot-separator">·</span> @plan.MaxProjects @(plan.MaxProjects == 1 ? "project" : "projects") <span class="sub-dot-separator">·</span> @(plan.StorageMb >= 1024 ? (plan.StorageMb / 1024m).ToString("0.##") + " GB" : plan.StorageMb + " MB")</p>@if (blocked)
+                            {<p class="sub-blocked">@Model.BlockedPlans[plan.HostingPlanId]</p>}</div>
+                            @if (blocked)
+                            {<button class="sub-btn sub-btn-outline" type="button" disabled>Unavailable</button> }
+                            else
+                            { <a class="sub-btn sub-btn-outline" href="@Url.Action("ChangePlan", "Subscription", new { planId = plan.HostingPlanId })">Review downgrade</a>}
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+
+        if (isPaid && !cur.CancelAtPeriodEnd)
+        {
+            <section class="sub-section sub-cancel" aria-label="Cancel subscription">
+                <details>
+                    <summary><span><i class="fas fa-circle-minus" aria-hidden="true"></i> Cancel subscription</span><i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+                    <div class="sub-cancel-body">
+                        <p>You will keep <strong>@cur.HostingPlan.Name</strong> until @(cur.RenewalDate.HasValue ? cur.RenewalDate.Value.ToString("d MMM yyyy") : "the end of your current billing period"). After that, your account will move to the free Starter plan.</p>
+                        @using (Html.BeginForm("Cancel", "Subscription", FormMethod.Post))
+                        {@Html.AntiForgeryToken() <button class="sub-btn sub-btn-dark" type="submit">Confirm cancellation</button>}
+                    </div>
+                </details>
+            </section>
+        }
+    }
+</div>

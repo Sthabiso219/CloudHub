@@ -158,15 +158,18 @@
                         Account
                     </span>
 
-                    <a href="#"
-                       class="ch-nav-link ch-nav-disabled"
-                       tabindex="-1"
-                       aria-disabled="true">
+                    <a href="@Url.Action("Index", "Subscription")"
+                       class="ch-nav-link @activeClass("subscription")">
 
-                        <i class="fas fa-credit-card"></i>
+                        <i class="fas fa-layer-group"></i>
+                        <span>Subscription</span>
+
+                    </a>
+
+                    <a href="@Url.Action("Invoices", "Billing")"
+                       class="ch-nav-link @activeClass("billing")">
+                        <i class="fas fa-file-invoice"></i>
                         <span>Billing</span>
-                        <small>Soon</small>
-
                     </a>
 
                     <a href="#"

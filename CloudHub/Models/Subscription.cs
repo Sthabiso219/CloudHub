@@ -34,6 +34,17 @@ namespace CloudHub.Models
 
         public DateTime CreatedAt { get; set; }
 
+        // ---- Added for UC57 and UC58 ----
+
+        // A downgrade is scheduled for the renewal date. This is the plan the
+        // customer will move to then (plain id, no foreign key).
+        public int? ScheduledHostingPlanId { get; set; }
+
+        // Cancelling keeps the plan until the paid period ends.
+        public bool CancelAtPeriodEnd { get; set; }
+
+        public DateTime? CancelledAt { get; set; }
+
         [ForeignKey("CustomerId")]
         public virtual Customer Customer { get; set; }
 
@@ -51,6 +62,8 @@ namespace CloudHub.Models
 
         public int CustomerId { get; set; }
 
+        public int? SubscriptionId { get; set; }          // plain id, no foreign key
+
         public int? FromPlanId { get; set; }
 
         [StringLength(50)]
@@ -61,6 +74,11 @@ namespace CloudHub.Models
         [Required]
         [StringLength(50)]
         public string ToPlanName { get; set; }
+
+        // Registered, Activated, Upgraded, DowngradeScheduled, Downgraded,
+        // CancelRequested, Cancelled. Null on rows created before payments.
+        [StringLength(30)]
+        public string Action { get; set; }
 
         [StringLength(200)]
         public string Reason { get; set; }

@@ -1,0 +1,373 @@
+﻿@model CloudHub.Models.ViewModels.VerifyOtpViewModel
+
+@{
+    ViewBag.Title = "Verify Email";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+
+    // j***@gmail.com
+    string masked = "";
+    if (Model != null && !string.IsNullOrWhiteSpace(Model.EmailAddress))
+    {
+        string address = Model.EmailAddress;
+        int at = address.IndexOf('@');
+        masked = at > 1
+            ? address.Substring(0, 1) + "***" + address.Substring(at)
+            : address;
+    }
+
+    string notice = TempData["OtpEmailStatus"] as string;
+
+    bool warn = !string.IsNullOrEmpty(notice)
+        && (notice.Contains("could not")
+         || notice.Contains("Too many")
+         || notice.Contains("Please wait"));
+
+    // True only when the server confirms a code was just emailed
+    bool justSent = !string.IsNullOrEmpty(notice) && notice.Contains("has been sent");
+
+    bool hasError = !ViewData.ModelState.IsValid;
+}
+
+<section class="otp-page">
+    <div class="otp-card@(hasError ? " otp-shake" : "")" id="otpCard">
+
+        <div class="otp-icon" aria-hidden="true">
+            <i class="fas fa-envelope-open-text"></i>
+        </div>
+
+        <div class="otp-heading">
+            <span class="otp-eyebrow">ACCOUNT VERIFICATION</span>
+
+            <h1>Verify your email</h1>
+
+            <p>
+                @if (!string.IsNullOrEmpty(masked))
+                {
+                    <text>We sent a six-digit code to <span class="otp-masked">@masked</span>. Enter it below — we'll verify it automatically.</text>
+                }
+                else
+                {
+                    <text>We sent a six-digit verification code to your email address. Enter it below — we'll verify it automatically.</text>
+                }
+            </p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(notice))
+        {
+            <div class="otp-notice@(warn ? " otp-notice-warn" : "")" role="status">
+                <i class="fas @(warn ? "fa-triangle-exclamation" : "fa-circle-check")"></i>
+                <span>@notice</span>
+            </div>
+        }
+
+        @using (Html.BeginForm(
+            "VerifyOtp",
+            "CustomerAccount",
+            FormMethod.Post,
+            new { id = "otpForm", novalidate = "novalidate" }))
+        {
+            @Html.AntiForgeryToken()
+
+            @Html.ValidationSummary(true, "", new { @class = "otp-error", role = "alert" })
+
+            <div class="otp-field">
+
+                <label id="otpBoxesLabel" style="display:block;font-size:13px;font-weight:650;margin-bottom:9px;color:#333;">
+                    Verification code
+                </label>
+
+                @* The six boxes are purely visual. The real value lives in this hidden field,
+                    which is what actually gets posted and validated server-side. *@
+                @Html.HiddenFor(m => m.Code, new { id = "Code" })
+
+                <div class="otp-boxes" id="otpBoxes" role="group" aria-labelledby="otpBoxesLabel">
+                    <input type="text" class="otp-box" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1 of 6" />
+                    <input type="text" class="otp-box" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 2 of 6" />
+                    <input type="text" class="otp-box" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 3 of 6" />
+                    <input type="text" class="otp-box" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 4 of 6" />
+                    <input type="text" class="otp-box" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 5 of 6" />
+                    <input type="text" class="otp-box" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 6 of 6" />
+                </div>
+
+                @Html.ValidationMessageFor(m => m.Code, "", new { @class = "otp-error", role = "alert" })
+
+                <div id="clientOtpError"
+                     class="otp-error"
+                     role="alert"
+                     style="display:none;">
+                    Please enter all six digits of your code.
+                </div>
+            </div>
+
+            <button type="submit"
+                    class="otp-primary-btn"
+                    id="verifyButton">
+
+                <span class="otp-spinner" aria-hidden="true"></span>
+                <span id="verifyButtonText">Verify email</span>
+                <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            </button>
+        }
+
+        <div class="otp-resend">
+            <p>Didn't receive the code? Check your spam folder first.</p>
+
+            @using (Html.BeginForm(
+                "ResendOtp",
+                "CustomerAccount",
+                FormMethod.Post,
+                new { id = "resendForm" }))
+            {
+                @Html.AntiForgeryToken()
+
+                <button type="submit" class="otp-resend-btn" id="resendButton">
+                    Send a new code
+                </button>
+            }
+        </div>
+
+        <div class="otp-footer">
+            <i class="fas fa-lock"></i>
+            Your code expires after 10 minutes.
+        </div>
+
+        <div class="otp-links">
+            <a class="otp-back" href="@Url.Action("Register", "CustomerAccount")">Wrong email? Start again</a>
+            <a class="otp-back" href="@Url.Action("Login", "CustomerAccount")">Back to login</a>
+        </div>
+
+    </div>
+</section>
+
+@section scripts {
+    <script>
+        (function () {
+            var boxesWrap = document.getElementById("otpBoxes");
+            var boxes = boxesWrap ? Array.prototype.slice.call(boxesWrap.querySelectorAll(".otp-box")) : [];
+            var hidden = document.getElementById("Code");
+            var form = document.getElementById("otpForm");
+            var button = document.getElementById("verifyButton");
+            var buttonText = document.getElementById("verifyButtonText");
+            var error = document.getElementById("clientOtpError");
+            var card = document.getElementById("otpCard");
+            var resendForm = document.getElementById("resendForm");
+            var resendButton = document.getElementById("resendButton");
+
+            if (!boxes.length || !hidden || !form || !button) { return; }
+
+            var autoSubmitted = false;
+
+            function currentCode() {
+                return boxes.map(function (b) { return b.value; }).join("");
+            }
+
+            function syncHidden() {
+                hidden.value = currentCode();
+            }
+
+            function setInvalid(on) {
+                boxes.forEach(function (b) { b.classList.toggle("otp-invalid", on); });
+            }
+
+            function shakeCard() {
+                if (!card) { return; }
+                card.classList.remove("otp-shake");
+                void card.offsetWidth; // restart the animation
+                card.classList.add("otp-shake");
+            }
+
+            function clearBoxes(focusFirst) {
+                boxes.forEach(function (b) {
+                    b.value = "";
+                    b.classList.remove("filled");
+                });
+                boxesWrap.classList.remove("otp-complete");
+                syncHidden();
+                if (focusFirst) { boxes[0].focus(); }
+            }
+
+            function distribute(text, startIndex) {
+                var digits = text.replace(/\D/g, "").split("");
+                if (!digits.length) { return; }
+
+                var idx = 0;
+                for (var i = startIndex; i < boxes.length && idx < digits.length; i++) {
+                    boxes[i].value = digits[idx];
+                    boxes[i].classList.add("filled");
+                    idx++;
+                }
+
+                var nextEmptyIndex = -1;
+                for (var j = 0; j < boxes.length; j++) {
+                    if (!boxes[j].value) { nextEmptyIndex = j; break; }
+                }
+
+                if (nextEmptyIndex === -1) {
+                    boxes[boxes.length - 1].focus();
+                } else {
+                    boxes[nextEmptyIndex].focus();
+                }
+
+                if (error) { error.style.display = "none"; }
+                setInvalid(false);
+                syncHidden();
+                tryAutoSubmit();
+            }
+
+            function tryAutoSubmit() {
+                var code = currentCode();
+                if (code.length === 6 && /^\d{6}$/.test(code) && !autoSubmitted) {
+                    autoSubmitted = true;
+                    boxesWrap.classList.add("otp-complete");
+                    syncHidden();
+                    button.disabled = true;
+                    if (buttonText) { buttonText.textContent = "Verifying..."; }
+                    // tiny delay so the last digit's settle animation is visible before the page navigates away
+                    setTimeout(function () { form.submit(); }, 120);
+                }
+            }
+
+            boxes.forEach(function (box, i) {
+                box.addEventListener("input", function () {
+                    var v = this.value.replace(/\D/g, "");
+
+                    // Some mobile keyboards / autofill can dump the whole code into one box
+                    if (v.length > 1) {
+                        distribute(v, i);
+                        return;
+                    }
+
+                    this.value = v;
+                    this.classList.toggle("filled", v.length === 1);
+
+                    if (error) { error.style.display = "none"; }
+                    setInvalid(false);
+
+                    if (v && i < boxes.length - 1) {
+                        boxes[i + 1].focus();
+                    }
+
+                    syncHidden();
+                    tryAutoSubmit();
+                });
+
+                box.addEventListener("keydown", function (e) {
+                    if (e.key === "Backspace") {
+                        if (!this.value && i > 0) {
+                            boxes[i - 1].focus();
+                            boxes[i - 1].value = "";
+                            boxes[i - 1].classList.remove("filled");
+                            syncHidden();
+                        } else {
+                            this.classList.remove("filled");
+                        }
+                    } else if (e.key === "ArrowLeft" && i > 0) {
+                        e.preventDefault();
+                        boxes[i - 1].focus();
+                    } else if (e.key === "ArrowRight" && i < boxes.length - 1) {
+                        e.preventDefault();
+                        boxes[i + 1].focus();
+                    }
+                });
+
+                box.addEventListener("paste", function (e) {
+                    e.preventDefault();
+                    var text = (e.clipboardData || window.clipboardData).getData("text");
+                    distribute(text, i);
+                });
+
+                box.addEventListener("focus", function () {
+                    this.select();
+                });
+            });
+
+            form.addEventListener("submit", function (event) {
+                syncHidden();
+                var code = currentCode();
+
+                if (!/^\d{6}$/.test(code)) {
+                    event.preventDefault();
+                    if (error) { error.style.display = "block"; }
+                    setInvalid(true);
+                    shakeCard();
+                    boxes[0].focus();
+                    return;
+                }
+
+                if (!autoSubmitted) {
+                    button.disabled = true;
+                    if (buttonText) { buttonText.textContent = "Verifying..."; }
+                }
+            });
+
+            // ---------- Resend countdown (unchanged) ----------
+            var COOLDOWN = 120;
+            var KEY = "cloudhubOtpSentAt";
+            var sending = false;
+
+            function nowSeconds() { return Math.floor(Date.now() / 1000); }
+
+            function readSentAt() {
+                try { return parseInt(sessionStorage.getItem(KEY), 10) || 0; }
+                catch (e) { return 0; }
+            }
+
+            function writeSentAt(value) {
+                try { sessionStorage.setItem(KEY, String(value)); }
+                catch (e) { }
+            }
+
+            function format(seconds) {
+                var m = Math.floor(seconds / 60);
+                var s = seconds % 60;
+                return m + ":" + (s < 10 ? "0" : "") + s;
+            }
+
+            function renderResend() {
+                if (!resendButton || sending) { return; }
+
+                var sentAt = readSentAt();
+                var left = COOLDOWN - (nowSeconds() - sentAt);
+
+                if (sentAt && left > 0) {
+                    resendButton.disabled = true;
+                    resendButton.textContent = "Send a new code in " + format(left);
+                } else {
+                    resendButton.disabled = false;
+                    resendButton.textContent = "Send a new code";
+                }
+            }
+
+            if (@(justSent ? "true" : "false")) { writeSentAt(nowSeconds()); }
+
+            if (resendForm && resendButton) {
+                resendForm.addEventListener("submit", function () {
+                    sending = true;
+                    resendButton.disabled = true;
+                    resendButton.textContent = "Sending...";
+                });
+
+                renderResend();
+                setInterval(renderResend, 1000);
+            }
+
+            // ---------- Page restored from Back/forward cache ----------
+            window.addEventListener("pageshow", function () {
+                autoSubmitted = false;
+                button.disabled = false;
+                if (buttonText) { buttonText.textContent = "Verify email"; }
+                sending = false;
+                clearBoxes(true);
+                renderResend();
+            });
+
+            // ---------- Server rejected the code on this load ----------
+            if (@(hasError ? "true" : "false")) {
+                setInvalid(true);
+                shakeCard();
+            }
+
+            boxes[0].focus();
+        })();
+    </script>
+}

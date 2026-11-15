@@ -1,0 +1,99 @@
+﻿@model CloudHub.Models.ViewModels.ChangePlanViewModel
+@{
+    ViewBag.Title = Model.IsUpgrade ? "Confirm upgrade" : "Confirm downgrade";
+    ViewBag.TopbarLabel = "Subscription";
+    ViewBag.ActivePage = "subscription";
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+    string storage = Model.TargetPlan.StorageMb >= 1024
+        ? (Model.TargetPlan.StorageMb / 1024m).ToString("0.##") + " GB"
+        : Model.TargetPlan.StorageMb + " MB";
+    string renewal = Model.RenewalDate.HasValue
+        ? Model.RenewalDate.Value.ToString("d MMM yyyy")
+        : "your renewal date";
+}
+
+<div class="cp-page">
+    <a class="cp-back" href="@Url.Action("Index", "Subscription")">
+        <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to subscription
+    </a>
+
+    <header class="cp-heading">
+        <span class="cp-eyebrow">CLOUDHUB / SUBSCRIPTION</span>
+        <h1>@(Model.IsUpgrade ? "Confirm your upgrade" : "Schedule your downgrade")</h1>
+        <p>Review the changes to your hosting plan before confirming.</p>
+    </header>
+
+    <div class="cp-grid">
+        <section class="cp-card cp-details" aria-labelledby="cp-change-title">
+            <h2 id="cp-change-title">Your plan change</h2>
+            <div class="cp-plan-flow">
+                <div class="cp-plan-box">
+                    <span>CURRENT PLAN</span>
+                    <strong>@Model.CurrentPlan.Name</strong>
+                </div>
+                <i class="fas fa-arrow-right cp-flow-arrow" aria-hidden="true"></i>
+                <div class="cp-plan-box cp-plan-target">
+                    <span>NEW PLAN</span>
+                    <strong>@Model.TargetPlan.Name</strong>
+                </div>
+            </div>
+
+            <h3>What happens next?</h3>
+            <ul class="cp-steps">
+                @if (Model.IsUpgrade)
+                {
+                    <li><i class="fas fa-check-circle" aria-hidden="true"></i><span>The first month costs <strong>R@(Model.TargetPlan.MonthlyPrice.ToString("N2"))</strong>.</span></li>
+                    <li><i class="fas fa-lock" aria-hidden="true"></i><span>Your current plan stays active until payment is confirmed.</span></li>
+                    <li><i class="fas fa-exchange-alt" aria-hidden="true"></i><span>Once payment is confirmed, <strong>@Model.TargetPlan.Name</strong> starts and <strong>@Model.CurrentPlan.Name</strong> ends. Unused time is not refunded or credited.</span></li>
+                    <li><i class="fas fa-calendar-alt" aria-hidden="true"></i><span>Your next monthly renewal date is based on the payment confirmation date. Future automatic charges are not yet enabled.</span></li>
+                }
+                else
+                {
+                    <li><i class="fas fa-check-circle" aria-hidden="true"></i><span>There is <strong>no payment due today</strong>.</span></li>
+                    <li><i class="fas fa-calendar-alt" aria-hidden="true"></i><span>You keep <strong>@Model.CurrentPlan.Name</strong> until <strong>@renewal</strong>.</span></li>
+                    if (Model.TargetPlan.MonthlyPrice > 0)
+                    {
+                        <li><i class="fas fa-file-invoice" aria-hidden="true"></i><span>At renewal, an invoice for <strong>R@(Model.TargetPlan.MonthlyPrice.ToString("N2"))</strong> will be created. You stay on Starter until that invoice is paid.</span></li>
+                    }
+                    else
+                    {
+                        <li><i class="fas fa-check-circle" aria-hidden="true"></i><span>At renewal, you move to the free <strong>@Model.TargetPlan.Name</strong> plan.</span></li>
+                    }
+                    <li><i class="fas fa-server" aria-hidden="true"></i><span>The new plan supports <strong>@Model.TargetPlan.MaxProjects @(Model.TargetPlan.MaxProjects == 1 ? "project" : "projects")</strong> and <strong>@storage</strong> storage.</span></li>
+                }
+            </ul>
+        </section>
+
+        <aside class="cp-card cp-summary" aria-labelledby="cp-summary-title">
+            <div class="cp-summary-header"><h2 id="cp-summary-title">Plan summary</h2></div>
+            <div class="cp-summary-body">
+                <span class="cp-summary-name">@Model.TargetPlan.Name PLAN</span>
+                <div class="cp-price"><strong>R@(Model.TargetPlan.MonthlyPrice.ToString("N2"))</strong><span>/ month</span></div>
+                <div class="cp-stat"><span>Projects</span><strong>@Model.TargetPlan.MaxProjects</strong></div>
+                <div class="cp-stat"><span>Storage</span><strong>@storage</strong></div>
+                <div class="cp-stat"><span>Due today</span><strong>@(Model.IsUpgrade ? "R" + Model.TargetPlan.MonthlyPrice.ToString("N2") : "R0.00")</strong></div>
+                <div class="cp-stat"><span>Change takes effect</span><strong>@(Model.IsUpgrade ? "After payment" : renewal)</strong></div>
+
+                @if (!String.IsNullOrWhiteSpace(Model.Blocked))
+                {
+                    <div class="cp-warning" role="alert"><i class="fas fa-exclamation-circle" aria-hidden="true"></i> @Model.Blocked</div>
+                    <a class="cp-btn cp-btn-secondary" href="@Url.Action("Index", "Subscription")">Back to subscription</a>
+                }
+                else
+                {
+                    using (Html.BeginForm("ChangePlan", "Subscription", FormMethod.Post, new { @class = "cp-form" }))
+                    {
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="planId" value="@Model.TargetPlan.HostingPlanId" />
+                        <button class="cp-btn cp-btn-primary" type="submit">
+                            @(Model.IsUpgrade ? "Continue to payment" : "Schedule downgrade")
+                            <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                        </button>
+                    }
+                    <a class="cp-btn cp-btn-secondary" href="@Url.Action("Index", "Subscription")">Cancel</a>
+                }
+                <p class="cp-note"><i class="fas fa-shield-alt" aria-hidden="true"></i> Your subscription change is handled securely.</p>
+            </div>
+        </aside>
+    </div>
+</div>

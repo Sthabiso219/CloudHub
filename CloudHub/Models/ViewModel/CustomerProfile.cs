@@ -47,6 +47,10 @@ namespace CloudHub.Models.ViewModels
         [Display(Name = "Preferred Deployment Method")]
         public string PreferredDeploymentMethod { get; set; }
 
+        public bool IsGoogleConnected { get; set; }
+
+        public bool HasLocalPassword { get; set; }
+
         public bool IsEmailVerified { get; set; }
 
         public bool IsActive { get; set; }

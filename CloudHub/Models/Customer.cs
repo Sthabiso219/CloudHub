@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -38,6 +39,12 @@ namespace CloudHub.Models
         [Required]
         public string PasswordHash { get; set; }
 
+        // True: customer has created a CloudHub password.
+        // False: customer registered with Google only.
+        // Google-only accounts still have an unusable random
+        // password hash, so PasswordHash alone is not enough.
+        public bool HasLocalPassword { get; set; }
+
         public bool IsEmailVerified { get; set; }
 
         public bool IsActive { get; set; }
@@ -48,7 +55,7 @@ namespace CloudHub.Models
 
         [Required]
         [StringLength(20)]
-        public string AccountType { get; set; }          // Individual, Student or Business
+        public string AccountType { get; set; }
 
         [StringLength(100)]
         public string OrganisationName { get; set; }
@@ -67,7 +74,7 @@ namespace CloudHub.Models
         public DateTime? TermsAcceptedDate { get; set; }
 
         [StringLength(20)]
-        public string TermsVersion { get; set; }          // e.g. 2026-11-12
+        public string TermsVersion { get; set; }
 
         public virtual ICollection<Subscription> Subscriptions { get; set; }
     }

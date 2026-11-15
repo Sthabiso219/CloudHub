@@ -1,0 +1,93 @@
+﻿@model CloudHub.Models.ViewModels.PaymentHistoryViewModel
+@using CloudHub.Models
+
+@{
+    ViewBag.Title = "Payment history";
+    ViewBag.TopbarLabel = "Billing";
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+
+    Func<PaymentTransactionStatus, string> payPillClass = s =>
+    {
+        switch (s)
+        {
+            case PaymentTransactionStatus.Successful: return "acc-pill-ok";
+            case PaymentTransactionStatus.Failed: return "acc-pill-bad";
+            case PaymentTransactionStatus.Abandoned: return "acc-pill-muted";
+            default: return "acc-pill-warn";
+        }
+    };
+}
+
+<link rel="stylesheet" href="@Url.Content("~/Content/cloudhub-account.css")" />
+
+<div class="acc-page acc-wide">
+
+    <div class="acc-head acc-head-row">
+        <div>
+            <span class="acc-eyebrow">CLOUDHUB / BILLING</span>
+            <h1>Payment history</h1>
+            <p>Every payment attempt across all your invoices.</p>
+        </div>
+        <a href="@Url.Action("Invoices", "Billing")" class="acc-btn acc-btn-ghost">
+            <i class="fas fa-file-invoice"></i> Invoices
+        </a>
+    </div>
+
+    <div class="acc-card">
+        @if (Model.Items.Count == 0)
+        {
+            <div class="acc-empty">
+                <i class="fas fa-receipt"></i>
+                <p>No payment attempts yet.</p>
+            </div>
+        }
+        else
+        {
+            <div class="acc-table-wrap">
+                <table class="acc-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Reference</th>
+                            <th>Invoice</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in Model.Items)
+                        {
+                            <tr>
+                                <td class="acc-muted-cell">@t.CreatedAt.ToString("d MMM yyyy HH:mm")</td>
+                                <td class="acc-mono">@t.Reference</td>
+                                <td>
+                                    @if (t.Invoice != null)
+                                    {
+                                        <a class="acc-link" href="@Url.Action("InvoiceDetail", "Billing", new { id = t.InvoiceId })">@t.Invoice.InvoiceNumber</a>
+                                    }
+                                </td>
+                                <td><strong>R@(t.Amount.ToString("0.00"))</strong></td>
+                                <td><span class="acc-pill @payPillClass(t.Status)">@t.Status</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            if (Model.TotalPages > 1)
+            {
+                <div style="padding:16px 20px;">
+                    <nav aria-label="Payment history pages" class="acc-pager">
+                        <a class="@(Model.Page <= 1 ? "is-disabled" : "")" href="@Url.Action("PaymentHistory", new { page = Model.Page - 1 })">
+                            <i class="fas fa-chevron-left"></i>&nbsp;Previous
+                        </a>
+                        <span class="is-current">Page @Model.Page of @Model.TotalPages</span>
+                        <a class="@(Model.Page >= Model.TotalPages ? "is-disabled" : "")" href="@Url.Action("PaymentHistory", new { page = Model.Page + 1 })">
+                            Next&nbsp;<i class="fas fa-chevron-right"></i>
+                        </a>
+                    </nav>
+                </div>
+            }
+        }
+    </div>
+</div>

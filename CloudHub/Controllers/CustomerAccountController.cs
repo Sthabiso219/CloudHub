@@ -26,6 +26,7 @@ namespace CloudHub.Controllers
 
         // Bump this date whenever the Terms or Privacy Policy change materially.
         private const string CurrentTermsVersion = "2026-11-12";
+        private const string PaymentCurrency = "ZAR";
 
         // ==========================================
         // UC01 - CUSTOMER REGISTRATION
@@ -70,7 +71,7 @@ namespace CloudHub.Controllers
             // Bot check: real visitors never see or fill the hidden "Website" field.
             if (!string.IsNullOrEmpty(model.Website))
             {
-                return RedirectToAction("RegistrationSuccess");
+                return RedirectToAction("Register");
             }
 
             // Rate limit: five attempts per address per hour.
@@ -84,8 +85,7 @@ namespace CloudHub.Controllers
                 return View(model);
             }
 
-            // Load the plans so the choice is checked against the database,
-            // not against whatever the browser sent.
+            // Plans come from the database. The browser only sends an id.
             List<HostingPlan> plans = await db.HostingPlans
                 .Where(p => p.IsActive)
                 .OrderBy(p => p.DisplayOrder)
@@ -112,7 +112,6 @@ namespace CloudHub.Controllers
                 ModelState.AddModelError("SelectedPlanId", "Choose a plan.");
             }
 
-            // Organisation name is required for Business accounts
             if (model.AccountType == "Business" &&
                 string.IsNullOrWhiteSpace(model.OrganisationName))
             {
@@ -120,36 +119,26 @@ namespace CloudHub.Controllers
                     "Enter your organisation name.");
             }
 
-            // Step 1: Validate registration fields
             if (!ModelState.IsValid)
             {
                 await PopulatePlansAsync(model);
                 return View(model);
             }
 
-            // Step 2: Normalize email address and phone number
-            string email = model.EmailAddress
-                .Trim()
-                .ToLowerInvariant();
+            string email = model.EmailAddress.Trim().ToLowerInvariant();
+            string phone = RegistrationSecurity.NormalizePhone(model.PhoneNumber.Trim());
 
-            string phone = RegistrationSecurity.NormalizePhone(
-                model.PhoneNumber.Trim());
-
-            // Step 3: Check duplicate email
-            bool emailExists = await db.Customers
-                .AnyAsync(c => c.EmailAddress == email);
+            bool emailExists = await db.Customers.AnyAsync(c => c.EmailAddress == email);
 
             if (emailExists)
             {
-                ModelState.AddModelError(
-                    "EmailAddress",
+                ModelState.AddModelError("EmailAddress",
                     "This email address is already registered.");
 
                 await PopulatePlansAsync(model);
                 return View(model);
             }
 
-            // Step 4: Create customer
             string organisation = null;
             if (model.AccountType != "Individual" &&
                 !string.IsNullOrWhiteSpace(model.OrganisationName))
@@ -159,16 +148,14 @@ namespace CloudHub.Controllers
 
             DateTime now = DateTime.UtcNow;
 
+            // ---- Customer ----
             Customer customer = new Customer
             {
                 FirstName = model.FirstName.Trim(),
                 LastName = model.LastName.Trim(),
                 EmailAddress = email,
                 PhoneNumber = phone,
-
-                // Hash password before saving
-                PasswordHash = Crypto.HashPassword(
-                    model.Password),
+                PasswordHash = Crypto.HashPassword(model.Password),
 
                 AccountType = model.AccountType,
                 OrganisationName = organisation,
@@ -178,16 +165,16 @@ namespace CloudHub.Controllers
                 MarketingConsent = model.MarketingConsent,
                 TermsAcceptedDate = now,
                 TermsVersion = CurrentTermsVersion,
+                HasLocalPassword = true,
+
 
                 IsEmailVerified = false,
                 IsActive = true,
                 CreatedAt = now
             };
 
-            // Step 5: Every customer starts on the free plan (SRS: every customer
-            // must have a hosting plan). A paid plan is never activated here,
-            // because payment has not been confirmed. It is recorded as Pending.
-            Subscription starterSubscription = new Subscription
+            // ---- Starter subscription: every customer starts here, active ----
+            db.Subscriptions.Add(new Subscription
             {
                 Customer = customer,
                 HostingPlanId = starterPlan.HostingPlanId,
@@ -195,9 +182,7 @@ namespace CloudHub.Controllers
                 StartDate = now,
                 RenewalDate = null,
                 CreatedAt = now
-            };
-
-            db.Subscriptions.Add(starterSubscription);
+            });
 
             db.SubscriptionHistories.Add(new SubscriptionHistory
             {
@@ -205,235 +190,280 @@ namespace CloudHub.Controllers
                 FromPlanId = null,
                 ToPlanId = starterPlan.HostingPlanId,
                 ToPlanName = starterPlan.Name,
+                Action = "Registered",
                 Reason = "Registered",
                 ChangedAt = now
             });
 
+            // ---- Paid plan: Pending subscription + invoice + payment record ----
             bool wantsPaidPlan = chosenPlan.HostingPlanId != starterPlan.HostingPlanId
                                  && chosenPlan.MonthlyPrice > 0;
 
+            Invoice invoice = null;
+            PaymentTransaction payment = null;
+            PaymentAccessToken accessToken = null;
+            string rawPayToken = null;
+
             if (wantsPaidPlan)
             {
-                db.Subscriptions.Add(new Subscription
+                // Not active yet. It only becomes active after Paystack confirms payment.
+                Subscription pendingSubscription = new Subscription
                 {
                     Customer = customer,
                     HostingPlanId = chosenPlan.HostingPlanId,
                     Status = SubscriptionStatus.Pending,
                     StartDate = now,
                     CreatedAt = now
-                });
-            }
+                };
+                db.Subscriptions.Add(pendingSubscription);
 
-            // Step 6: Generate secure verification token
-            string rawToken =
-                VerificationTokenService.GenerateToken();
-
-            EmailVerificationToken verificationToken =
-                new EmailVerificationToken
+                invoice = new Invoice
                 {
                     Customer = customer,
+                    Subscription = pendingSubscription,
 
-                    TokenHash =
-                        VerificationTokenService.HashToken(
-                            rawToken),
+                    // Temporary number. It is replaced with the real one after the
+                    // first save, when the database has given the invoice its id.
+                    InvoiceNumber = "TMP-" + Guid.NewGuid().ToString("N").Substring(0, 20),
 
-                    CreatedAt = now,
-                    ExpiresAt = now.AddHours(24),
-                    UsedAt = null
+                    // Snapshot: later plan edits never change this invoice.
+                    HostingPlanId = chosenPlan.HostingPlanId,
+                    PlanName = chosenPlan.Name,
+                    Description = chosenPlan.Name + " plan, monthly subscription",
+                    Reason = "Registration",
+                    Amount = chosenPlan.MonthlyPrice,
+                    Currency = PaymentCurrency,
+                    CustomerName = customer.FirstName + " " + customer.LastName,
+                    CustomerEmail = customer.EmailAddress,
+
+                    Status = InvoiceStatus.Unpaid,
+                    InvoiceDate = now,
+                    DueDate = now.AddDays(7),
+                    CreatedAt = now
                 };
 
-            // Step 7: Save customer, plan and token together
-            db.Customers.Add(customer);
+                payment = new PaymentTransaction
+                {
+                    Invoice = invoice,
+                    Customer = customer,
+                    Reference = "CHP" + Guid.NewGuid().ToString("N"),
+                    Provider = "Paystack",
+                    Amount = invoice.Amount,
+                    Currency = invoice.Currency,
+                    Status = PaymentTransactionStatus.Initialized,
+                    InitializedAt = now,
+                    CreatedAt = now
+                };
 
-            db.EmailVerificationTokens.Add(
-                verificationToken);
+                // Single-use link that lets this customer pay before they can log in.
+                rawPayToken = VerificationTokenService.GenerateToken();
+
+                accessToken = new PaymentAccessToken
+                {
+                    Invoice = invoice,
+                    TokenHash = VerificationTokenService.HashToken(rawPayToken),
+                    CreatedAt = now,
+                    ExpiresAt = now.AddMinutes(30)
+                };
+            }
+
+            // ---- Email verification token ----
+            string rawToken = VerificationTokenService.GenerateToken();
+
+            EmailVerificationToken verificationToken = new EmailVerificationToken
+            {
+                Customer = customer,
+                TokenHash = VerificationTokenService.HashToken(rawToken),
+                CreatedAt = now,
+                ExpiresAt = now.AddHours(24),
+                UsedAt = null
+            };
+
+            // ---- Save everything together, or nothing ----
+            using (var transaction = db.Database.BeginTransaction())
+            {
+                try
+                {
+                    db.Customers.Add(customer);
+                    db.EmailVerificationTokens.Add(verificationToken);
+
+                    if (invoice != null)
+                    {
+                        db.Invoices.Add(invoice);
+                        db.PaymentTransactions.Add(payment);
+                        db.PaymentAccessTokens.Add(accessToken);
+                    }
+
+                    await db.SaveChangesAsync();
+
+                    if (invoice != null)
+                    {
+                        invoice.InvoiceNumber =
+                            "CH-" + now.Year + "-" + invoice.InvoiceId.ToString("D6");
+
+                        await db.SaveChangesAsync();
+                    }
+
+                    transaction.Commit();
+                }
+                catch (DbUpdateException ex)
+                {
+                    // Leaving the block without Commit rolls everything back.
+                    if (IsUniqueViolation(ex))
+                    {
+                        ModelState.AddModelError("EmailAddress",
+                            "This email address is already registered.");
+                    }
+                    else
+                    {
+                        ModelState.AddModelError("",
+                            "Registration could not be completed. " +
+                            "Please check your details and try again.");
+                    }
+
+                    await PopulatePlansAsync(model);
+                    return View(model);
+                }
+            }
+
+
+            // ---- Generate OTP after registration is saved ----
+            Session["RegistrationCustomerId"] = customer.CustomerId;
+
+            if (invoice != null)
+            {
+                Session["RegistrationPaymentToken"] = rawPayToken;
+            }
+            else
+            {
+                Session.Remove("RegistrationPaymentToken");
+            }
 
             try
             {
-                await db.SaveChangesAsync();
-            }
-            catch (DbUpdateException ex)
-            {
-                // Two people registering the same address at once:
-                // the unique index stops the second one.
-                if (IsUniqueViolation(ex))
-                {
-                    ModelState.AddModelError(
-                        "EmailAddress",
-                        "This email address is already registered.");
-                }
-                else
-                {
-                    ModelState.AddModelError(
-                        "",
-                        "Registration could not be completed. " +
-                        "Please check your details and try again.");
-                }
+                var otpService = new EmailOtpService(db);
 
-                await PopulatePlansAsync(model);
-                return View(model);
-            }
+                string otpCode = await otpService.CreateOtpAsync(
+                    customer.CustomerId);
 
-            // Step 8: Generate verification URL
-            string verificationLink = Url.Action(
-                "VerifyEmail",
-                "CustomerAccount",
-                new { token = rawToken },
-                protocol: Request.Url.Scheme
-            );
-
-            // Step 9: Send verification email
-            try
-            {
-                await emailService.SendVerificationEmailAsync(
+                await emailService.SendVerificationOtpAsync(
                     customer.EmailAddress,
                     customer.FirstName,
-                    verificationLink
-                );
+                    otpCode);
 
-                TempData["EmailStatus"] =
-                    "A verification email has been sent. " +
-                    "Please check your inbox.";
+                TempData["OtpEmailStatus"] =
+                    "A verification code has been sent to your email.";
+
+                return RedirectToAction("VerifyOtp");
             }
-            catch (SmtpException)
+            catch (Exception ex)
             {
-                // Account remains unverified
-                TempData["EmailStatus"] =
-                    "Your account was created, but we " +
-                    "could not send the verification email.";
-            }
-            catch (Exception)
-            {
-                // Avoid displaying internal email errors
-                TempData["EmailStatus"] =
-                    "Your account was created, but email " +
-                    "delivery could not be confirmed.";
+                System.Diagnostics.Trace.TraceError(
+                    "Registration OTP delivery failed: " +
+                    ex.GetType().Name + ": " + ex.Message);
+
+                TempData["OtpEmailStatus"] =
+                    "Your account was created, but we could not " +
+                    "send the verification code. Please try again later.";
+
+                return RedirectToAction("VerifyOtp");
             }
 
-            TempData["PlanName"] = starterPlan.Name;
-            TempData["PendingPlanName"] = wantsPaidPlan ? chosenPlan.Name : null;
-            TempData["RegisteredEmail"] = customer.EmailAddress;
-
-            // Step 10: Redirect to success page
-            return RedirectToAction(
-                "RegistrationSuccess");
         }
 
         // ==========================================
         // REGISTRATION SUCCESS
         // ==========================================
 
-        // GET: CustomerAccount/RegistrationSuccess
+        // GET: CustomerAccount/RegistrationSuccess?reference=...
         [HttpGet]
         [AllowAnonymous]
-        public ActionResult RegistrationSuccess()
+        public async Task<ActionResult> RegistrationSuccess(string reference)
         {
-            return View();
+            var vm = new RegistrationResultViewModel();
+
+            // The email result is best effort: it only exists right after registering.
+            string emailStatus = TempData["EmailStatus"] as string;
+            vm.EmailMessage = emailStatus;
+            vm.EmailSent = !string.IsNullOrEmpty(emailStatus)
+                && emailStatus.Contains("has been sent");
+            vm.Email = TempData["RegisteredEmail"] as string;
+            vm.PlanName = TempData["PlanName"] as string;
+
+            // Payment status always comes from the database, never from the URL.
+            if (!string.IsNullOrWhiteSpace(reference))
+            {
+                PaymentTransaction payment = await db.PaymentTransactions
+                    .Include(p => p.Invoice)
+                    .FirstOrDefaultAsync(p => p.Reference == reference);
+
+                if (payment != null)
+                {
+                    vm.IsPaidPlan = true;
+                    vm.Reference = payment.Reference;
+                    vm.PlanName = payment.Invoice.PlanName;
+                    vm.InvoiceNumber = payment.Invoice.InvoiceNumber;
+                    vm.Amount = payment.Invoice.Amount;
+                    vm.InvoiceStatus = payment.Invoice.Status;
+                    vm.PaymentStatus = payment.Status;
+                    vm.Email = payment.Invoice.CustomerEmail;
+                }
+            }
+
+            return View(vm);
         }
 
         // ==========================================
-        // RESEND VERIFICATION EMAIL
+        // RESEND SIX-DIGIT VERIFICATION CODE
         // ==========================================
-
-        // GET: CustomerAccount/ResendVerification
         [HttpGet]
         [AllowAnonymous]
         public ActionResult ResendVerification(string email)
         {
-            return View(new ResendVerificationViewModel
-            {
-                EmailAddress = email
-            });
+            return View(new ResendVerificationViewModel { EmailAddress = email });
         }
 
-        // POST: CustomerAccount/ResendVerification
         [HttpPost]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]
-        public async Task<ActionResult> ResendVerification(
-            ResendVerificationViewModel model)
+        public async Task<ActionResult> ResendVerification(ResendVerificationViewModel model)
         {
-            if (!ModelState.IsValid)
-            {
+            if (model == null || !ModelState.IsValid)
                 return View(model);
-            }
 
             if (RegistrationSecurity.IsRateLimited(
                 "resend-ip:" + Request.UserHostAddress, 10, TimeSpan.FromHours(1)))
             {
-                ModelState.AddModelError("",
-                    "Too many requests. Please try again later.");
-
+                ModelState.AddModelError("", "Too many requests. Please try again later.");
                 return View(model);
             }
 
-            string email = model.EmailAddress
-                .Trim()
-                .ToLowerInvariant();
+            string email = model.EmailAddress.Trim().ToLowerInvariant();
+            var customer = await db.Customers.FirstOrDefaultAsync(c =>
+                c.EmailAddress == email && c.IsActive && !c.IsEmailVerified);
 
-            Customer customer = await db.Customers.FirstOrDefaultAsync(c =>
-                c.EmailAddress == email &&
-                c.IsActive &&
-                !c.IsEmailVerified);
-
-            // The same message is shown whether or not the address exists,
-            // so this page cannot be used to find registered emails.
+            // Always display the same response to avoid revealing account existence.
             if (customer != null)
             {
-                DateTime now = DateTime.UtcNow;
-                DateTime cutoff = now.AddMinutes(-2);
-
-                bool sentRecently = await db.EmailVerificationTokens.AnyAsync(t =>
-                    t.CustomerId == customer.CustomerId &&
-                    t.CreatedAt > cutoff);
-
-                if (!sentRecently)
+                try
                 {
-                    // Old links stop working once a new one is issued.
-                    var oldTokens = await db.EmailVerificationTokens
-                        .Where(t =>
-                            t.CustomerId == customer.CustomerId &&
-                            t.UsedAt == null)
-                        .ToListAsync();
-
-                    foreach (var old in oldTokens)
+                    // Enforce both the service's 2-minute cooldown and a per-account limit.
+                    if (!RegistrationSecurity.IsRateLimited(
+                        "otp-resend:" + customer.CustomerId, 5, TimeSpan.FromHours(1)))
                     {
-                        old.UsedAt = now;
+                        var otpService = new EmailOtpService(db);
+                        string code = await otpService.CreateOtpAsync(customer.CustomerId);
+                        await emailService.SendVerificationOtpAsync(
+                            customer.EmailAddress, customer.FirstName, code);
                     }
-
-                    string rawToken =
-                        VerificationTokenService.GenerateToken();
-
-                    db.EmailVerificationTokens.Add(new EmailVerificationToken
-                    {
-                        CustomerId = customer.CustomerId,
-                        TokenHash = VerificationTokenService.HashToken(rawToken),
-                        CreatedAt = now,
-                        ExpiresAt = now.AddHours(24),
-                        UsedAt = null
-                    });
-
-                    await db.SaveChangesAsync();
-
-                    string link = Url.Action(
-                        "VerifyEmail",
-                        "CustomerAccount",
-                        new { token = rawToken },
-                        protocol: Request.Url.Scheme);
-
-                    try
-                    {
-                        await emailService.SendVerificationEmailAsync(
-                            customer.EmailAddress,
-                            customer.FirstName,
-                            link);
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Trace.TraceError(
-                            "Verification resend failed: " +
-                            ex.GetType().Name);
-                    }
+                }
+                catch (InvalidOperationException)
+                {
+                    // Cooldown: generic confirmation below, do not reveal account state.
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.TraceError("Resend OTP failed: " + ex);
                 }
             }
 
@@ -591,7 +621,7 @@ namespace CloudHub.Controllers
             // Validate credentials
             bool validPassword = false;
 
-            if (customer != null)
+            if (customer != null && customer.HasLocalPassword)
             {
                 validPassword = Crypto.VerifyHashedPassword(
                     customer.PasswordHash,
@@ -675,6 +705,10 @@ namespace CloudHub.Controllers
                 return RedirectToAction("Login");
             }
 
+            bool googleConnected = await db.CustomerExternalLogins.AnyAsync(x =>
+     x.CustomerId == customer.CustomerId &&
+     x.Provider == "Google");
+
             CustomerProfileViewModel model = new CustomerProfileViewModel
             {
                 CustomerId = customer.CustomerId,
@@ -689,7 +723,8 @@ namespace CloudHub.Controllers
                 PreferredDeploymentMethod = customer.PreferredDeploymentMethod,
                 IsEmailVerified = customer.IsEmailVerified,
                 IsActive = customer.IsActive,
-                CreatedAt = customer.CreatedAt
+                CreatedAt = customer.CreatedAt,
+                IsGoogleConnected = googleConnected
             };
 
             return View(model);
@@ -723,6 +758,10 @@ namespace CloudHub.Controllers
                 model.IsEmailVerified = customer.IsEmailVerified;
                 model.IsActive = customer.IsActive;
                 model.CreatedAt = customer.CreatedAt;
+
+                model.IsGoogleConnected = await db.CustomerExternalLogins.AnyAsync(x =>
+                    x.CustomerId == customer.CustomerId &&
+                    x.Provider == "Google");
 
                 return View(model);
             }
@@ -952,6 +991,9 @@ namespace CloudHub.Controllers
             reset.Customer.PasswordHash =
                 Crypto.HashPassword(model.NewPassword);
 
+            // A successful password reset enables local login.
+            reset.Customer.HasLocalPassword = true;
+
             // Invalidate all outstanding reset links
             var outstandingTokens = await db.PasswordResetTokens
                 .Where(t =>
@@ -1022,6 +1064,362 @@ namespace CloudHub.Controllers
             }
             return false;
         }
+
+        // ==========================================
+        // REGISTRATION SUCCESS (ONE-TIME CONFIRMATION)
+        // ==========================================
+        [HttpGet]
+        [AllowAnonymous]
+        public ActionResult RegistrationCompleted()
+        {
+            Response.Cache.SetCacheability(HttpCacheability.NoCache);
+            Response.Cache.SetNoStore();
+
+            string message = TempData["RegistrationComplete"] as string;
+            if (string.IsNullOrWhiteSpace(message))
+                return RedirectToAction("Login");
+
+            ViewBag.SuccessMessage = message;
+            return View();
+        }
+
+        // ==========================================
+        // INITIAL REGISTRATION: EMAIL OTP VERIFICATION
+        // ==========================================
+        [HttpGet]
+        [AllowAnonymous]
+        public async Task<ActionResult> VerifyOtp()
+        {
+            if (!(Session["RegistrationCustomerId"] is int))
+                return RedirectToAction("Register");
+
+            int customerId = (int)Session["RegistrationCustomerId"];
+            var customer = await db.Customers.FirstOrDefaultAsync(c =>
+                c.CustomerId == customerId && c.IsActive);
+
+            if (customer == null)
+            {
+                Session.Remove("RegistrationCustomerId");
+                Session.Remove("RegistrationPaymentToken");
+                return RedirectToAction("Register");
+            }
+
+            if (customer.IsEmailVerified)
+                return RedirectToAction("Login");
+
+            return View(new VerifyOtpViewModel
+            {
+                EmailAddress = customer.EmailAddress
+            });
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<ActionResult> VerifyOtp(VerifyOtpViewModel model)
+        {
+            if (!(Session["RegistrationCustomerId"] is int))
+                return RedirectToAction("Register");
+
+            int customerId = (int)Session["RegistrationCustomerId"];
+            var customer = await db.Customers.FirstOrDefaultAsync(c =>
+                c.CustomerId == customerId && c.IsActive);
+
+            if (customer == null)
+            {
+                Session.Remove("RegistrationCustomerId");
+                Session.Remove("RegistrationPaymentToken");
+                return RedirectToAction("Register");
+            }
+
+            // The session, not a browser-controlled hidden field, identifies
+            // the account. The posted email is not used for verification.
+            if (model == null)
+                model = new VerifyOtpViewModel();
+
+            model.EmailAddress = customer.EmailAddress;
+            ModelState.Remove("EmailAddress");
+
+            if (!ModelState.IsValid)
+                return View(model);
+
+            if (customer.IsEmailVerified)
+                return RedirectToAction("Login");
+
+            try
+            {
+                var otpService = new EmailOtpService(db);
+                bool verified = await otpService.VerifyOtpAsync(customerId, model.Code);
+
+                if (!verified)
+                {
+                    ModelState.AddModelError("Code",
+                        "The code is incorrect, expired or has already been used.");
+                    return View(model);
+                }
+
+                Session.Remove("RegistrationCustomerId");
+                string paymentToken = Session["RegistrationPaymentToken"] as string;
+                Session.Remove("RegistrationPaymentToken");
+
+                if (!string.IsNullOrWhiteSpace(paymentToken))
+                {
+                    Session["CloudHubRegistrationCheckout"] = true;
+                    return RedirectToAction("Start", "Payment",
+                        new { token = paymentToken });
+                }
+
+                // Free registration: send a welcome email only after OTP succeeds.
+                // Email failure must not undo the verified account.
+                try
+                {
+                    var starter = await db.Subscriptions
+                        .Where(s => s.CustomerId == customer.CustomerId &&
+                                    s.Status == SubscriptionStatus.Active)
+                        .OrderBy(s => s.CreatedAt)
+                        .FirstOrDefaultAsync();
+                    var plan = starter == null ? null :
+                        await db.HostingPlans.FirstOrDefaultAsync(h =>
+                            h.HostingPlanId == starter.HostingPlanId);
+                    string loginUrl = Url.Action("Login", "CustomerAccount", null,
+                        Request.Url.Scheme);
+                    await emailService.SendWelcomeEmailAsync(
+                        customer.EmailAddress, customer.FirstName,
+                        plan == null ? "Starter" : plan.Name, loginUrl);
+                }
+                catch (Exception welcomeEx)
+                {
+                    System.Diagnostics.Trace.TraceError(
+                        "Free registration welcome email failed: " + welcomeEx);
+                }
+
+                TempData["RegistrationComplete"] =
+                    "Your CloudHub account has been registered successfully. " +
+                    "Your email address is verified.";
+                return RedirectToAction("RegistrationCompleted");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError(
+                    "CloudHub OTP verification failed: " + ex);
+                ModelState.AddModelError("",
+                    "We could not verify your email right now. Please try again.");
+                return View(model);
+            }
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<ActionResult> ResendOtp()
+        {
+            if (Session["RegistrationCustomerId"] == null)
+            {
+                return RedirectToAction("Register");
+            }
+
+            int customerId =
+                (int)Session["RegistrationCustomerId"];
+
+            var customer = await db.Customers
+                .FirstOrDefaultAsync(c =>
+                    c.CustomerId == customerId &&
+                    c.IsActive &&
+                    !c.IsEmailVerified);
+
+            if (customer == null)
+            {
+                return RedirectToAction("Login");
+            }
+
+            if (RegistrationSecurity.IsRateLimited(
+                "otp-resend:" + customerId,
+                5,
+                TimeSpan.FromHours(1)))
+            {
+                TempData["OtpEmailStatus"] =
+                    "Too many requests. Please try again later.";
+
+                return RedirectToAction("VerifyOtp");
+            }
+
+            try
+            {
+                var otpService = new EmailOtpService(db);
+
+                string code = await otpService.CreateOtpAsync(
+                    customer.CustomerId);
+
+                await emailService.SendVerificationOtpAsync(
+                    customer.EmailAddress,
+                    customer.FirstName,
+                    code);
+
+                TempData["OtpEmailStatus"] =
+                    "A new verification code has been sent.";
+            }
+            catch (InvalidOperationException)
+            {
+                TempData["OtpEmailStatus"] =
+                    "Please wait two minutes before requesting another code.";
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError(
+                    "OTP resend failed: " +
+                    ex.GetType().Name + ": " + ex.Message);
+
+                TempData["OtpEmailStatus"] =
+                    "We could not send your code right now. Please try again.";
+            }
+
+            return RedirectToAction("VerifyOtp");
+        }
+
+        [HttpGet]
+        [AllowAnonymous]
+        public ActionResult ContinueRegistration()
+        {
+            return View(new ContinueRegistrationViewModel());
+        }
+
+
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<ActionResult> ContinueRegistration(
+            ContinueRegistrationViewModel model)
+        {
+            if (!ModelState.IsValid)
+                return View(model);
+
+            string email = model.EmailAddress
+                .Trim()
+                .ToLowerInvariant();
+
+            if (RegistrationSecurity.IsRateLimited(
+                "registration-recovery-ip:" + Request.UserHostAddress,
+                10,
+                TimeSpan.FromHours(1)))
+            {
+                ModelState.AddModelError(
+                    "",
+                    "Too many requests. Please try again later.");
+
+                return View(model);
+            }
+
+            var customer = await db.Customers
+                .FirstOrDefaultAsync(c =>
+                    c.EmailAddress == email &&
+                    c.IsActive &&
+                    !c.IsEmailVerified);
+
+            if (customer != null)
+            {
+                try
+                {
+                    var otpService = new EmailOtpService(db);
+
+                    string code = await otpService.CreateOtpAsync(
+                        customer.CustomerId);
+
+                    await emailService.SendVerificationOtpAsync(
+                        customer.EmailAddress,
+                        customer.FirstName,
+                        code);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.TraceError(
+                        "Recovery OTP failed: " + ex.GetType().Name);
+                }
+            }
+
+            // Do not disclose whether an account exists.
+            return RedirectToAction(
+                "ContinueRegistrationConfirmation");
+        }
+
+        [HttpGet]
+        [AllowAnonymous]
+        public ActionResult VerifyRecoveryOtp()
+        {
+            return View(new VerifyOtpViewModel());
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<ActionResult> VerifyRecoveryOtp(
+            VerifyOtpViewModel model)
+        {
+            if (!ModelState.IsValid)
+                return View(model);
+
+            string email = model.EmailAddress
+                .Trim()
+                .ToLowerInvariant();
+
+            if (RegistrationSecurity.IsRateLimited(
+                "otp-recovery-verify:" + Request.UserHostAddress,
+                20,
+                TimeSpan.FromHours(1)))
+            {
+                ModelState.AddModelError(
+                    "",
+                    "Too many attempts. Please try again later.");
+
+                return View(model);
+            }
+
+            var customer = await db.Customers
+                .FirstOrDefaultAsync(c =>
+                    c.EmailAddress == email &&
+                    c.IsActive &&
+                    !c.IsEmailVerified);
+
+            if (customer == null)
+            {
+                ModelState.AddModelError(
+                    "",
+                    "The code is invalid or has expired.");
+
+                return View(model);
+            }
+
+            try
+            {
+                var otpService = new EmailOtpService(db);
+                bool verified = await otpService.VerifyOtpAsync(customer.CustomerId, model.Code);
+
+                if (!verified)
+                {
+                    ModelState.AddModelError("Code", "The code is invalid or has expired.");
+                    return View(model);
+                }
+
+                TempData["RegistrationComplete"] =
+                    "Your email address has been verified successfully. " +
+                    "Sign in to continue with CloudHub.";
+                return RedirectToAction("RegistrationCompleted");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError("Recovery OTP verification failed: " + ex);
+                ModelState.AddModelError("", "We could not verify the code right now. Please try again.");
+                return View(model);
+            }
+        }
+
+
+        [HttpGet]
+        [AllowAnonymous]
+        public ActionResult ContinueRegistrationConfirmation()
+        {
+            return View();
+        }
+
 
 
         // ==========================================

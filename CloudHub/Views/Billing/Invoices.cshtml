@@ -1,0 +1,91 @@
+﻿@model CloudHub.Models.ViewModels.InvoiceListViewModel
+@using CloudHub.Models
+
+@{
+    ViewBag.Title = "Invoices";
+    ViewBag.TopbarLabel = "Billing";
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+
+    Func<InvoiceStatus, string> pillClass = s =>
+    {
+        switch (s)
+        {
+            case InvoiceStatus.Paid: return "acc-pill-ok";
+            case InvoiceStatus.Void: return "acc-pill-muted";
+            default: return "acc-pill-warn";
+        }
+    };
+}
+
+<link rel="stylesheet" href="@Url.Content("~/Content/cloudhub-account.css")" />
+
+<div class="acc-page acc-wide">
+
+    <div class="acc-head acc-head-row">
+        <div>
+            <span class="acc-eyebrow">CLOUDHUB / BILLING</span>
+            <h1>Invoices</h1>
+            <p>Every invoice generated for your account.</p>
+        </div>
+        <a href="@Url.Action("PaymentHistory", "Billing")" class="acc-btn acc-btn-ghost">
+            <i class="fas fa-receipt"></i> Payment history
+        </a>
+    </div>
+
+    <div class="acc-card">
+        @if (Model.Items.Count == 0)
+        {
+            <div class="acc-empty">
+                <i class="fas fa-file-invoice"></i>
+                <p>No invoices yet.</p>
+            </div>
+        }
+        else
+        {
+            <div class="acc-table-wrap">
+                <table class="acc-table">
+                    <thead>
+                        <tr>
+                            <th>Invoice</th>
+                            <th>Date</th>
+                            <th>Plan</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var inv in Model.Items)
+                        {
+                            <tr>
+                                <td><strong>@inv.InvoiceNumber</strong></td>
+                                <td class="acc-muted-cell">@inv.InvoiceDate.ToString("d MMM yyyy")</td>
+                                <td>@inv.PlanName</td>
+                                <td><strong>R@(inv.Amount.ToString("0.00"))</strong></td>
+                                <td><span class="acc-pill @pillClass(inv.Status)">@inv.Status</span></td>
+                                <td style="text-align:right;">
+                                    <a href="@Url.Action("InvoiceDetail", "Billing", new { id = inv.InvoiceId })" class="acc-btn acc-btn-ghost" style="padding:7px 14px;font-size:12.5px;">View</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            if (Model.TotalPages > 1)
+            {
+                <div style="padding:16px 20px;">
+                    <nav aria-label="Invoice pages" class="acc-pager">
+                        <a class="@(Model.Page <= 1 ? "is-disabled" : "")" href="@Url.Action("Invoices", new { page = Model.Page - 1 })">
+                            <i class="fas fa-chevron-left"></i>&nbsp;Previous
+                        </a>
+                        <span class="is-current">Page @Model.Page of @Model.TotalPages</span>
+                        <a class="@(Model.Page >= Model.TotalPages ? "is-disabled" : "")" href="@Url.Action("Invoices", new { page = Model.Page + 1 })">
+                            Next&nbsp;<i class="fas fa-chevron-right"></i>
+                        </a>
+                    </nav>
+                </div>
+            }
+        }
+    </div>
+</div>

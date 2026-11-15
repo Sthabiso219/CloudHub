@@ -1,0 +1,797 @@
+﻿/* ==========================================================================
+   CloudHub account & billing pages (Account Security, password setup,
+   Invoices, Payment History). Scoped with the acc- prefix.
+   Same palette as cloudhub-flow.css / cloudhub-otp.css for consistency.
+   ========================================================================== */
+
+.acc-page {
+    --acc-ink: #1d2125;
+    --acc-dark: #25292d;
+    --acc-muted: #5b6470;
+    --acc-line: #e4e7ea;
+    --acc-soft: #f5f6f8;
+    --acc-ok: #1f9d63;
+    --acc-ok-soft: #e7f6ee;
+    --acc-warn: #b7791f;
+    --acc-warn-soft: #fdf3e0;
+    --acc-bad: #c53030;
+    --acc-bad-soft: #fdecec;
+    color: var(--acc-ink);
+    max-width: 880px;
+}
+
+    .acc-page.acc-narrow {
+        max-width: 520px;
+    }
+
+    .acc-page.acc-wide {
+        max-width: 1020px;
+    }
+
+/* ---------------- Page header ---------------- */
+.acc-head {
+    margin-bottom: 26px;
+}
+
+.acc-eyebrow {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    color: var(--acc-muted);
+    margin-bottom: 8px;
+}
+
+.acc-head h1 {
+    margin: 0 0 6px;
+    font-size: 25px;
+    font-weight: 780;
+    letter-spacing: -0.4px;
+    color: var(--acc-ink);
+}
+
+.acc-head p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--acc-muted);
+}
+
+.acc-head-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+/* ---------------- Alerts ---------------- */
+.acc-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding: 13px 16px;
+    border-radius: 12px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    animation: acc-rise 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+    .acc-alert i {
+        margin-top: 2px;
+        flex: 0 0 auto;
+    }
+
+.acc-alert-ok {
+    background: var(--acc-ok-soft);
+    color: #146c43;
+    border: 1px solid #bfe9d4;
+}
+
+.acc-alert-bad {
+    background: var(--acc-bad-soft);
+    color: #8f1d1d;
+    border: 1px solid #f3b6bd;
+}
+
+/* ---------------- Cards ---------------- */
+.acc-card {
+    background: #ffffff;
+    border: 1px solid var(--acc-line);
+    border-radius: 16px;
+    box-shadow: 0 14px 40px -24px rgba(0, 0, 0, 0.3);
+    margin-bottom: 20px;
+    overflow: hidden;
+    animation: acc-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.acc-card-center {
+    text-align: center;
+    padding: 40px 36px;
+}
+
+.acc-card-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--acc-line);
+}
+
+.acc-card-head-icon {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    background: var(--acc-soft);
+    color: var(--acc-dark);
+    font-size: 17px;
+}
+
+.acc-card-head h2 {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--acc-ink);
+}
+
+.acc-card-head p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--acc-muted);
+}
+
+.acc-card-body {
+    padding: 22px 24px;
+}
+
+.acc-card-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 16px 24px;
+    background: var(--acc-soft);
+    border-top: 1px solid var(--acc-line);
+}
+
+/* ---------------- Rows / key-value ---------------- */
+.acc-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 0;
+}
+
+    .acc-row + .acc-row {
+        border-top: 1px solid var(--acc-line);
+    }
+
+.acc-row-label {
+    font-size: 13px;
+    color: var(--acc-muted);
+}
+
+.acc-row-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--acc-ink);
+    text-align: right;
+}
+
+/* ---------------- Status pills / chips ---------------- */
+.acc-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+}
+
+.acc-pill-ok {
+    background: var(--acc-ok-soft);
+    color: #146c43;
+}
+
+.acc-pill-warn {
+    background: var(--acc-warn-soft);
+    color: #8a5a10;
+}
+
+.acc-pill-bad {
+    background: var(--acc-bad-soft);
+    color: #8f1d1d;
+}
+
+.acc-pill-muted {
+    background: var(--acc-soft);
+    color: var(--acc-muted);
+}
+
+/* ---------------- Icon badge (centered cards) ---------------- */
+.acc-badge {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 20px;
+    border-radius: 18px;
+    display: grid;
+    place-items: center;
+    font-size: 25px;
+    background: var(--acc-soft);
+    color: var(--acc-dark);
+    animation: acc-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+
+/* ---------------- Steps indicator ---------------- */
+.acc-steps {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0 0 26px;
+}
+
+.acc-step {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--acc-muted);
+}
+
+.acc-step-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    border: 1.5px solid var(--acc-line);
+    color: var(--acc-muted);
+}
+
+.acc-step.is-active .acc-step-dot {
+    background: var(--acc-dark);
+    border-color: var(--acc-dark);
+    color: #fff;
+}
+
+.acc-step.is-active {
+    color: var(--acc-ink);
+}
+
+.acc-step.is-done .acc-step-dot {
+    background: var(--acc-ok);
+    border-color: var(--acc-ok);
+    color: #fff;
+}
+
+.acc-step-line {
+    width: 26px;
+    height: 1.5px;
+    background: var(--acc-line);
+}
+
+/* ---------------- Form elements ---------------- */
+.acc-field {
+    margin-bottom: 18px;
+    text-align: left;
+}
+
+    .acc-field label {
+        display: block;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--acc-ink);
+        margin-bottom: 7px;
+    }
+
+    .acc-field .acc-hint {
+        display: block;
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--acc-muted);
+        line-height: 1.5;
+    }
+
+.acc-input-wrap {
+    position: relative;
+}
+
+.acc-field input[type="text"],
+.acc-field input[type="password"],
+.acc-field input[type="email"] {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid #d6dbe0;
+    border-radius: 10px;
+    background: #fafbfb;
+    font-size: 14.5px;
+    color: var(--acc-ink);
+    outline: none;
+    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.acc-input-wrap input[type="password"],
+.acc-input-wrap input[type="text"].acc-pw {
+    padding-right: 42px;
+}
+
+.acc-field input:focus {
+    border-color: var(--acc-dark);
+    background: #ffffff;
+    box-shadow: 0 0 0 4px rgba(37, 41, 45, 0.09);
+}
+
+.acc-field input.input-validation-error {
+    border-color: var(--acc-bad);
+    background: #fff8f8;
+}
+
+.acc-field input[readonly] {
+    background: var(--acc-soft);
+    color: var(--acc-muted);
+    cursor: default;
+}
+
+.acc-pw-toggle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 42px;
+    display: grid;
+    place-items: center;
+    background: none;
+    border: none;
+    color: var(--acc-muted);
+    cursor: pointer;
+    font-size: 14px;
+}
+
+    .acc-pw-toggle:hover {
+        color: var(--acc-ink);
+    }
+
+.acc-error {
+    display: block;
+    margin-top: 7px;
+    font-size: 12.5px;
+    color: #b42318;
+    line-height: 1.4;
+}
+
+    .acc-error:empty,
+    .acc-error.validation-summary-valid {
+        display: none;
+    }
+
+    .acc-error ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+.acc-summary-error {
+    margin-bottom: 18px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--acc-bad-soft);
+    border: 1px solid #f3b6bd;
+    color: #8f1d1d;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+    .acc-summary-error ul {
+        margin: 4px 0 0 18px;
+        padding: 0;
+    }
+
+/* ---------------- Password strength meter ---------------- */
+.acc-strength {
+    display: flex;
+    gap: 5px;
+    margin-top: 9px;
+}
+
+    .acc-strength span {
+        flex: 1;
+        height: 4px;
+        border-radius: 3px;
+        background: var(--acc-line);
+        transition: background 0.2s ease;
+    }
+
+.acc-strength-label {
+    display: block;
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: var(--acc-muted);
+}
+
+/* ---------------- Buttons ---------------- */
+.acc-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 12px 20px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.acc-btn-primary {
+    background: var(--acc-dark);
+    color: #ffffff;
+}
+
+    .acc-btn-primary:hover {
+        background: #343a40;
+        color: #fff;
+        transform: translateY(-1px);
+        box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.5);
+    }
+
+.acc-btn-ghost {
+    background: #ffffff;
+    color: var(--acc-ink);
+    border-color: #cfd4d9;
+}
+
+    .acc-btn-ghost:hover {
+        background: var(--acc-soft);
+        color: var(--acc-ink);
+    }
+
+.acc-btn-block {
+    width: 100%;
+}
+
+.acc-btn:disabled,
+.acc-btn.is-loading {
+    pointer-events: none;
+    opacity: 0.8;
+}
+
+.acc-btn .acc-spinner {
+    display: none;
+}
+
+.acc-btn.is-loading .acc-spinner {
+    display: inline-block;
+}
+
+.acc-btn.is-loading i:not(.acc-spinner) {
+    display: none;
+}
+
+.acc-spinner {
+    width: 15px;
+    height: 15px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: acc-spin 0.7s linear infinite;
+}
+
+.acc-btn-ghost .acc-spinner {
+    border-color: rgba(29, 33, 37, 0.25);
+    border-top-color: var(--acc-ink);
+}
+
+.acc-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+/* ---------------- OTP boxes (password setup) ---------------- */
+.acc-otp-boxes {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin: 4px 0 6px;
+}
+
+.acc-otp-box {
+    width: 50px;
+    height: 60px;
+    border: 1.5px solid #d6dbe0;
+    border-radius: 12px;
+    background: #fafbfb;
+    text-align: center;
+    font-size: 25px;
+    font-weight: 750;
+    color: var(--acc-ink);
+    outline: none;
+    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+}
+
+    .acc-otp-box:focus {
+        border-color: var(--acc-dark);
+        background: #fff;
+        box-shadow: 0 0 0 4px rgba(37, 41, 45, 0.1);
+        transform: translateY(-2px);
+    }
+
+    .acc-otp-box.filled {
+        border-color: var(--acc-dark);
+        background: #fff;
+    }
+
+    .acc-otp-box.acc-otp-invalid {
+        border-color: var(--acc-bad);
+        background: #fff8f8;
+        color: var(--acc-bad);
+    }
+
+/* ---------------- Connected account row ---------------- */
+.acc-connect-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.acc-connect-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--acc-line);
+    display: grid;
+    place-items: center;
+    background: #fff;
+    color: #4285f4;
+    font-size: 19px;
+    font-weight: 800;
+    flex: 0 0 auto;
+}
+
+.acc-connect-text {
+    flex: 1 1 auto;
+    min-width: 180px;
+}
+
+    .acc-connect-text strong {
+        display: block;
+        font-size: 14px;
+        color: var(--acc-ink);
+    }
+
+    .acc-connect-text span {
+        display: block;
+        margin-top: 2px;
+        font-size: 12.5px;
+        color: var(--acc-muted);
+    }
+
+/* ---------------- Tables (invoices / payment history) ---------------- */
+.acc-table-wrap {
+    overflow-x: auto;
+}
+
+.acc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+}
+
+    .acc-table th {
+        padding: 11px 16px;
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--acc-muted);
+        background: var(--acc-soft);
+        border-bottom: 1px solid var(--acc-line);
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    .acc-table td {
+        padding: 13px 16px;
+        border-bottom: 1px solid var(--acc-line);
+        color: var(--acc-ink);
+        vertical-align: middle;
+    }
+
+    .acc-table tr:last-child td {
+        border-bottom: none;
+    }
+
+    .acc-table tbody tr {
+        transition: background 0.15s ease;
+    }
+
+        .acc-table tbody tr:hover td {
+            background: var(--acc-soft);
+        }
+
+.acc-mono {
+    font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+    font-size: 12.5px;
+    color: var(--acc-muted);
+}
+
+.acc-muted-cell {
+    color: var(--acc-muted);
+    font-size: 12.5px;
+}
+
+.acc-link {
+    color: var(--acc-dark);
+    font-weight: 650;
+    text-decoration: none;
+}
+
+    .acc-link:hover {
+        text-decoration: underline;
+    }
+
+/* ---------------- Empty state ---------------- */
+.acc-empty {
+    text-align: center;
+    padding: 56px 20px;
+    color: var(--acc-muted);
+}
+
+    .acc-empty i {
+        font-size: 34px;
+        opacity: 0.35;
+        display: block;
+        margin-bottom: 12px;
+    }
+
+    .acc-empty p {
+        margin: 0;
+        font-size: 13.5px;
+    }
+
+/* ---------------- Pagination ---------------- */
+.acc-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 18px;
+}
+
+    .acc-pager a,
+    .acc-pager span {
+        display: inline-flex;
+        align-items: center;
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-size: 12.5px;
+        font-weight: 600;
+        text-decoration: none;
+        color: var(--acc-ink);
+        border: 1px solid var(--acc-line);
+    }
+
+        .acc-pager a:hover {
+            background: var(--acc-soft);
+        }
+
+    .acc-pager .is-disabled {
+        pointer-events: none;
+        opacity: 0.4;
+    }
+
+    .acc-pager .is-current {
+        border: none;
+        color: var(--acc-muted);
+        font-weight: 500;
+    }
+
+/* ---------------- Entrance animation ---------------- */
+.acc-stagger > * {
+    animation: acc-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+    .acc-stagger > *:nth-child(1) {
+        animation-delay: 0.05s;
+    }
+
+    .acc-stagger > *:nth-child(2) {
+        animation-delay: 0.12s;
+    }
+
+    .acc-stagger > *:nth-child(3) {
+        animation-delay: 0.19s;
+    }
+
+    .acc-stagger > *:nth-child(4) {
+        animation-delay: 0.26s;
+    }
+
+@keyframes acc-rise {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes acc-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes acc-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ---------------- Responsive ---------------- */
+@media (max-width: 680px) {
+    .acc-card-center {
+        padding: 30px 22px;
+    }
+
+    .acc-card-head, .acc-card-body, .acc-card-foot {
+        padding-left: 18px;
+        padding-right: 18px;
+    }
+
+    .acc-otp-box {
+        width: 42px;
+        height: 52px;
+        font-size: 20px;
+    }
+
+    .acc-otp-boxes {
+        gap: 7px;
+    }
+
+    .acc-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+
+    .acc-row-value {
+        text-align: left;
+    }
+}
+
+/* ---------------- Reduced motion ---------------- */
+@media (prefers-reduced-motion: reduce) {
+    .acc-alert, .acc-card, .acc-badge, .acc-stagger > * {
+        animation: none !important;
+        opacity: 1;
+        transform: none;
+    }
+
+    .acc-btn, .acc-otp-box, .acc-field input {
+        transition: none;
+    }
+}

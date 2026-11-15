@@ -1,0 +1,149 @@
+﻿@using CloudHub.Models
+@{
+    ViewBag.Title = "Choose Payment Method";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+
+    var invoice = ViewBag.Invoice as Invoice;
+    string token = ViewBag.Token as string;
+
+    string symbol = invoice != null && invoice.Currency == "ZAR"
+        ? "R"
+        : (invoice != null ? invoice.Currency + " " : "R");
+
+    string total = invoice != null
+        ? symbol + invoice.Amount.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)
+        : "";
+
+    var errors = ViewData.ModelState.Values
+        .SelectMany(v => v.Errors)
+        .Select(e => e.ErrorMessage)
+        .Where(m => !string.IsNullOrWhiteSpace(m))
+        .ToList();
+}
+
+<link rel="stylesheet" href="@Url.Content("~/Content/cloudhub-flow.css")" />
+
+<main class="cf-page">
+    @if (invoice == null)
+    {
+        <div class="cf-card cf-card-center cf-rise">
+            <div class="cf-badge cf-badge-warn" aria-hidden="true"><i class="fas fa-clock"></i></div>
+            <h1>We could not load this payment</h1>
+            <p class="cf-lead">Please return to your account and start the payment again.</p>
+            <div class="cf-actions">
+                <a class="cf-btn cf-btn-primary" href="@Url.Action("Login", "CustomerAccount")">Go to login</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="cf-checkout">
+
+            @* ---------- Left: method selection ---------- *@
+            <section class="cf-card cf-rise" style="--d:.05s" aria-labelledby="payHeading">
+                <p class="cf-secure"><i class="fas fa-lock"></i> CloudHub secure checkout</p>
+                <h1 id="payHeading">Choose payment method</h1>
+                <p class="cf-lead">Pick how you would like to pay. You will finish on Paystack's secure payment page.</p>
+
+                @using (Html.BeginForm("ChoosePaymentMethod", "Payment", FormMethod.Post, new { id = "payForm" }))
+                {
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="token" value="@token" />
+
+                    if (errors.Count > 0)
+                    {
+                        <div class="cf-alert" role="alert">
+                            <i class="fas fa-circle-exclamation"></i>
+                            <span>@string.Join(" ", errors)</span>
+                        </div>
+                    }
+
+                    <fieldset class="cf-options">
+                        <legend class="cf-sr">Payment method</legend>
+
+                        <label class="cf-option">
+                            <input type="radio" name="method" value="card" checked="checked" />
+                            <span class="cf-option-box">
+                                <span class="cf-option-icon" aria-hidden="true"><i class="far fa-credit-card"></i></span>
+                                <span class="cf-option-text">
+                                    <strong>Debit or credit card</strong>
+                                    <small>Pay with your bank card. Quick and secure.</small>
+                                </span>
+                                <span class="cf-radio" aria-hidden="true"></span>
+                            </span>
+                        </label>
+
+                        <label class="cf-option">
+                            <input type="radio" name="method" value="eft" />
+                            <span class="cf-option-box">
+                                <span class="cf-option-icon" aria-hidden="true"><i class="fas fa-building-columns"></i></span>
+                                <span class="cf-option-text">
+                                    <strong>Instant EFT</strong>
+                                    <small>Pay through your online banking. Availability depends on your Paystack account.</small>
+                                </span>
+                                <span class="cf-radio" aria-hidden="true"></span>
+                            </span>
+                        </label>
+                    </fieldset>
+
+                    <button type="submit" class="cf-btn cf-btn-primary" id="payBtn">
+                        <span class="cf-spinner" aria-hidden="true"></span>
+                        <span id="payBtnLabel">Continue to Paystack</span>
+                        <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                    </button>
+                }
+
+                <ul class="cf-trust">
+                    <li><i class="fas fa-shield-halved"></i>Encrypted connection</li>
+                    <li><i class="fas fa-eye-slash"></i>CloudHub never sees your card details</li>
+                </ul>
+            </section>
+
+            @* ---------- Right: order summary ---------- *@
+            <aside class="cf-card cf-summary cf-rise" style="--d:.15s" aria-label="Order summary">
+                <h2>Order summary</h2>
+
+                <p class="cf-plan-name">@invoice.PlanName plan</p>
+                <p class="cf-plan-desc">@invoice.Description</p>
+
+                <div class="cf-row"><span>Invoice</span><strong>@invoice.InvoiceNumber</strong></div>
+                <div class="cf-row"><span>Billing</span><strong>Monthly</strong></div>
+
+                <div class="cf-total">
+                    <span>Total due today</span>
+                    <strong>@total</strong>
+                </div>
+
+                <p class="cf-note">
+                    <i class="fas fa-circle-info"></i>
+                    <span>Your @invoice.PlanName plan starts once Paystack confirms your payment.</span>
+                </p>
+            </aside>
+        </div>
+    }
+</main>
+
+@section scripts {
+    <script>
+        (function () {
+            var form = document.getElementById('payForm');
+            var btn = document.getElementById('payBtn');
+            var label = document.getElementById('payBtnLabel');
+            if (!form || !btn) { return; }
+
+            form.addEventListener('submit', function () {
+                // Stops a second click while Paystack is being contacted
+                btn.classList.add('is-loading');
+                btn.setAttribute('aria-busy', 'true');
+                label.textContent = 'Opening Paystack...';
+            });
+
+            // Returning with the browser Back button restores this page from cache
+            window.addEventListener('pageshow', function () {
+                btn.classList.remove('is-loading');
+                btn.removeAttribute('aria-busy');
+                label.textContent = 'Continue to Paystack';
+            });
+        })();
+    </script>
+}

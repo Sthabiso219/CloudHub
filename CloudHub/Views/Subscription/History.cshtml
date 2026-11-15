@@ -1,0 +1,130 @@
+﻿@model CloudHub.Models.ViewModels.SubscriptionHistoryViewModel
+@using System
+@using System.Linq
+
+@{
+    ViewBag.Title = "Subscription history";
+    ViewBag.TopbarLabel = "Subscription";
+    ViewBag.ActivePage = "subscription";
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+
+    Func<string, string> label = a =>
+    {
+        switch (a)
+        {
+            case "Registered": return "Account created";
+            case "Activated": return "Plan activated";
+            case "Upgraded": return "Upgraded";
+            case "DowngradeScheduled": return "Downgrade scheduled";
+            case "Downgraded": return "Downgraded";
+            case "CancelRequested": return "Cancellation requested";
+            case "Cancelled": return "Subscription ended";
+            case "KeptPlan": return "Kept plan";
+            default: return "Plan change";
+        }
+    };
+
+    var items = Model != null && Model.Items != null
+        ? Model.Items.ToList()
+        : new System.Collections.Generic.List<CloudHub.Models.SubscriptionHistory>();
+    int page = Model != null ? Model.Page : 1;
+    int totalPages = Model != null ? Model.TotalPages : 1;
+}
+
+<div class="sh-page">
+    <div class="sh-topline">
+        <a class="sh-back" href="@Url.Action("Index", "Subscription")">
+            <i class="fas fa-arrow-left" aria-hidden="true"></i>
+            Back to subscription
+        </a>
+    </div>
+
+    <header class="sh-heading">
+        <div class="sh-heading-icon"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i></div>
+        <div>
+            <div class="sh-eyebrow">CLOUDHUB / SUBSCRIPTION</div>
+            <h1>Subscription history</h1>
+            <p>Review your plan changes and subscription activity. All times are shown in UTC.</p>
+        </div>
+    </header>
+
+    <section class="sh-panel" aria-label="Subscription activity">
+        <div class="sh-panel-head">
+            <div>
+                <h2>Plan activity</h2>
+                <p>A record of changes made to your hosting subscription.</p>
+            </div>
+            <span class="sh-count">@items.Count @(items.Count == 1 ? "record on this page" : "records on this page")</span>
+        </div>
+
+        @if (items.Count == 0)
+        {
+            <div class="sh-empty">
+                <div class="sh-empty-icon"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i></div>
+                <h3>No subscription history yet</h3>
+                <p>Your plan changes will appear here when they happen.</p>
+                <a class="sh-btn sh-btn-primary" href="@Url.Action("Index", "Subscription")">View my subscription</a>
+            </div>
+        }
+        else
+        {
+            <div class="sh-table-wrap">
+                <table class="sh-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Date &amp; time (UTC)</th>
+                            <th scope="col">Activity</th>
+                            <th scope="col">Previous plan</th>
+                            <th scope="col">New plan</th>
+                            <th scope="col">Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var h in items)
+                        {
+                            <tr>
+                                <td class="sh-date">
+                                    <strong>@h.ChangedAt.ToString("dd MMM yyyy")</strong>
+                                    <span>@h.ChangedAt.ToString("HH:mm") UTC</span>
+                                </td>
+                                <td><span class="sh-action">@label(h.Action)</span></td>
+                                <td>@(String.IsNullOrWhiteSpace(h.FromPlanName) ? "—" : h.FromPlanName)</td>
+                                <td class="sh-to">@(String.IsNullOrWhiteSpace(h.ToPlanName) ? "—" : h.ToPlanName)</td>
+                                <td class="sh-details">@(String.IsNullOrWhiteSpace(h.Reason) ? "—" : h.Reason)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            if (totalPages > 1)
+            {
+                <nav class="sh-pagination" aria-label="Subscription history pages">
+                    <span class="sh-page-count">Page @page of @totalPages</span>
+                    <div class="sh-page-actions">
+                        @if (page > 1)
+                        {
+                            <a class="sh-page-btn" href="@Url.Action("History", "Subscription", new { page = page - 1 })">
+                                <i class="fas fa-chevron-left" aria-hidden="true"></i> Previous
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="sh-page-btn sh-disabled" aria-disabled="true"> <i class="fas fa-chevron-left" aria-hidden="true"></i> Previous</span>
+                        }
+                        @if (page < totalPages)
+                        {
+                            <a class="sh-page-btn" href="@Url.Action("History", "Subscription", new { page = page + 1 })">
+                                Next <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="sh-page-btn sh-disabled" aria-disabled="true">Next <i class="fas fa-chevron-right" aria-hidden="true"></i></span>
+                        }
+                    </div>
+                </nav>
+            }
+        }
+    </section>
+</div>

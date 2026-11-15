@@ -1,0 +1,152 @@
+﻿@model CloudHub.Models.ViewModels.RegistrationResultViewModel
+@using CloudHub.Models
+
+@{
+    ViewBag.Title = "Payment Confirmation";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+
+    var status = Model != null ? Model.PaymentStatus : null;
+
+    // The server decides this in PaymentController.PaymentConfirmation
+    bool activated = ViewBag.SubscriptionActivated == true;
+    bool successful = status == PaymentTransactionStatus.Successful;
+    bool failed = status == PaymentTransactionStatus.Failed
+               || status == PaymentTransactionStatus.Abandoned;
+
+    // active, received, failed or pending
+    string state = activated ? "active"
+                 : successful ? "received"
+                 : failed ? "failed"
+                 : "pending";
+
+    string title =
+        state == "active" ? "Payment confirmed"
+        : state == "received" ? "Payment received"
+        : state == "failed" ? "Payment not completed"
+        : "Payment not yet confirmed";
+
+    string lead =
+        state == "active" ? "Your payment was verified and your hosting plan is active. Welcome to CloudHub!"
+        : state == "received" ? "Your payment was verified. We are activating your plan and it will be ready shortly."
+        : state == "failed" ? "Your payment did not go through, so your paid plan has not been activated. Nothing has been charged for it."
+        : "We have not confirmed your payment yet. If you completed checkout, give it a few minutes. Please do not pay again yet.";
+
+    string badgeClass = state == "failed" ? "cf-badge-bad"
+                      : (state == "active" || state == "received") ? "cf-badge-ok"
+                      : "cf-badge-warn";
+
+    string pillClass = state == "active" ? "cf-pill-ok"
+                     : state == "received" ? "cf-pill-ok"
+                     : state == "failed" ? "cf-pill-bad"
+                     : "cf-pill-warn";
+
+    string pillText = state == "active" ? "Paid and active"
+                    : state == "received" ? "Paid"
+                    : state == "failed" ? "Not completed"
+                    : "Pending";
+
+    string paymentStep = successful ? "is-done" : failed ? "is-bad" : "is-wait";
+    string planStep = activated ? "is-done" : "is-wait";
+    string planName = Model != null && !string.IsNullOrWhiteSpace(Model.PlanName) ? Model.PlanName : "Your";
+}
+
+<link rel="stylesheet" href="@Url.Content("~/Content/cloudhub-flow.css")" />
+
+<main class="cf-page">
+    <div class="cf-card cf-card-center cf-rise">
+
+        @* ---------- Status icon ---------- *@
+        <div class="cf-badge @badgeClass" aria-hidden="true">
+            @if (state == "active" || state == "received")
+            {
+                <svg class="cf-check" viewBox="0 0 52 52">
+                    <circle cx="26" cy="26" r="24" />
+                    <path d="M15 27l8 8 14-16" />
+                </svg>
+            }
+            else if (state == "failed")
+            {
+                <i class="fas fa-xmark"></i>
+            }
+            else
+            {
+                <i class="far fa-clock"></i>
+            }
+        </div>
+
+        <p class="cf-eyebrow">CLOUDHUB / PAYMENT</p>
+        <h1>@title</h1>
+        <p class="cf-lead" role="status">@lead</p>
+
+        @if (Model != null && Model.IsPaidPlan)
+        {
+            @* ---------- Progress ---------- *@
+            <div class="cf-steps-box">
+                <ol class="cf-timeline">
+                    <li class="@paymentStep">
+                        <span class="cf-dot" aria-hidden="true">
+                            <i class="fas @(successful ? "fa-check" : failed ? "fa-xmark" : "fa-ellipsis")"></i>
+                        </span>
+                        <span>
+                            <strong>Payment</strong>
+                            <small>
+                                @(successful ? "Confirmed by Paystack"
+                                  : failed ? "Not completed"
+                                  : "Waiting for confirmation")
+                            </small>
+                        </span>
+                    </li>
+                    <li class="@planStep">
+                        <span class="cf-dot" aria-hidden="true">
+                            <i class="fas @(activated ? "fa-check" : "fa-ellipsis")"></i>
+                        </span>
+                        <span>
+                            <strong>Plan activation</strong>
+                            <small>
+                                @(activated ? planName + " plan is active"
+                                  : successful ? "Activating your plan"
+                                  : failed ? "Not started. You stay on Starter."
+                                  : "Starts once payment is confirmed")
+                            </small>
+                        </span>
+                    </li>
+                </ol>
+            </div>
+
+            @* ---------- Details ---------- *@
+            <div class="cf-details">
+                <div class="cf-row"><span>Hosting plan</span><strong>@Model.PlanName</strong></div>
+                <div class="cf-row"><span>Invoice</span><strong>@Model.InvoiceNumber</strong></div>
+                <div class="cf-row"><span>Amount</span><strong>R @Model.Amount.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)</strong></div>
+                <div class="cf-row">
+                    <span>Status</span>
+                    <strong><span class="cf-pill @pillClass">@pillText</span></strong>
+                </div>
+            </div>
+        }
+
+        @* ---------- Actions ---------- *@
+        <div class="cf-actions">
+            @if (Request.IsAuthenticated)
+            {
+                <a href="@Url.Action("Index", "Subscription")" class="cf-btn cf-btn-primary">
+                    View my subscription <i class="fas fa-arrow-right"></i>
+                </a>
+            }
+            else
+            {
+                <a href="@Url.Action("Login", "CustomerAccount")" class="cf-btn cf-btn-primary">
+                    Continue to login <i class="fas fa-arrow-right"></i>
+                </a>
+            }
+            <a href="@Url.Action("Index", "Home")" class="cf-btn cf-btn-ghost">Back to home</a>
+        </div>
+
+        @if (state == "pending" || state == "failed")
+        {
+            <p class="cf-help">
+                Need help? <a class="cf-link" href="@Url.Action("Index", "Home")#support">Contact support</a>
+            </p>
+        }
+    </div>
+</main>

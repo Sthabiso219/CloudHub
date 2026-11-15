@@ -1,0 +1,35 @@
+﻿
+@{
+    ViewBag.Title = "Check Your Email";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<link rel="stylesheet"
+      href="@Url.Content("~/Content/cloudhub-otp.css")" />
+
+<section class="otp-page">
+    <div class="otp-card">
+
+        <div class="otp-icon">
+            <i class="fas fa-paper-plane"></i>
+        </div>
+
+        <div class="otp-heading">
+            <h1>Check your email</h1>
+
+            <p>
+                If an eligible unverified account exists
+                for that address, we have requested a
+                new verification code.
+
+                Please check your inbox and spam folder.
+            </p>
+        </div>
+
+        <a class="otp-back"
+           href="@Url.Action("Login", "CustomerAccount")">
+            Return to login
+        </a>
+
+    </div>
+</section>

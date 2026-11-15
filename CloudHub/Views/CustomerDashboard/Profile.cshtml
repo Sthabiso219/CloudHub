@@ -1,95 +1,307 @@
-﻿@model CloudHub.Models.ViewModels.CustomerProfileViewModel
+﻿
+@model CloudHub.Models.ViewModels.CustomerProfileViewModel
 
 @{
-    string fullName = (Model.FirstName + " " + Model.LastName).Trim();
+    string fullName = ((Model.FirstName ?? "") + " " +
+                       (Model.LastName ?? "")).Trim();
 
     ViewBag.Title = "My Profile";
     ViewBag.TopbarLabel = "Account settings";
     ViewBag.ActivePage = "profile";
     ViewBag.UserFullName = fullName;
+
     Layout = "~/Views/Shared/_DashboardLayout.cshtml";
 
     string initials = "";
-    if (!string.IsNullOrWhiteSpace(Model.FirstName)) { initials += Model.FirstName.Substring(0, 1).ToUpper(); }
-    if (!string.IsNullOrWhiteSpace(Model.LastName)) { initials += Model.LastName.Substring(0, 1).ToUpper(); }
 
-    // Red outline on fields that failed server-side validation
+    if (!string.IsNullOrWhiteSpace(Model.FirstName))
+    {
+        initials += Model.FirstName.Substring(0, 1).ToUpper();
+    }
+
+    if (!string.IsNullOrWhiteSpace(Model.LastName))
+    {
+        initials += Model.LastName.Substring(0, 1).ToUpper();
+    }
+
     Func<string, string> inv = name =>
-        ViewData.ModelState.ContainsKey(name) && ViewData.ModelState[name].Errors.Count > 0
-            ? " is-invalid" : "";
+        ViewData.ModelState.ContainsKey(name) &&
+        ViewData.ModelState[name].Errors.Count > 0
+            ? " is-invalid"
+            : "";
 
     bool isBusiness = Model.AccountType == "Business";
+
+    bool googleConnected = Model.IsGoogleConnected;
 }
 
-@* ======================= PAGE HEADING ======================= *@
+<style>
+    .ch-connected-account {
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        padding: 16px;
+        margin-top: 15px;
+        background: #fff;
+    }
+
+    .ch-connected-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 15px;
+    }
+
+    .ch-google-icon {
+        width: 42px;
+        height: 42px;
+        flex-shrink: 0;
+        border-radius: 10px;
+        border: 1px solid #e5e7eb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #fff;
+        color: #4285f4;
+        font-size: 23px;
+        font-weight: 800;
+    }
+
+    .ch-connected-name {
+        font-weight: 700;
+        color: #1f2937;
+        display: block;
+    }
+
+    .ch-connected-status {
+        display: block;
+        margin-top: 4px;
+        font-size: 13px;
+        color: #6b7280;
+    }
+
+        .ch-connected-status.connected {
+            color: #15803d;
+        }
+
+        .ch-connected-status i {
+            margin-right: 4px;
+        }
+
+    .ch-connected-description {
+        color: #64748b;
+        font-size: 13px;
+        line-height: 1.7;
+        margin-bottom: 15px;
+    }
+
+    .ch-connected-account .ch-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .ch-connected-notice {
+        background: #f0fdf4;
+        color: #166534;
+        border: 1px solid #bbf7d0;
+        padding: 11px 13px;
+        border-radius: 9px;
+        font-size: 13px;
+        line-height: 1.6;
+    }
+
+    .ch-connected-info {
+        margin-top: 15px;
+        padding: 12px;
+        background: #f8fafc;
+        border-radius: 9px;
+        font-size: 12px;
+        line-height: 1.7;
+        color: #64748b;
+    }
+
+        .ch-connected-info i {
+            margin-right: 5px;
+        }
+</style>
+
+@* =====================================
+    PAGE HEADING
+    ===================================== *@
+
 <div class="ch-page-heading">
     <h2>My Profile</h2>
-    <p>Manage your personal information and CloudHub preferences.</p>
+    <p>
+        Manage your personal information,
+        account security and CloudHub preferences.
+    </p>
 </div>
+
+@* =====================================
+    SUCCESS MESSAGES
+    ===================================== *@
 
 @if (TempData["ProfileSuccess"] != null)
 {
-    <div class="alert ch-alert ch-alert-success alert-dismissible fade show" role="alert">
+    <div class="alert ch-alert ch-alert-success alert-dismissible fade show"
+         role="alert">
+
         <i class="fas fa-circle-check"></i>
+
         <span>@TempData["ProfileSuccess"]</span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+
+        <button type="button"
+                class="btn-close"
+                data-bs-dismiss="alert"
+                aria-label="Close">
+        </button>
     </div>
 }
 
-@* ======================= PROFILE HERO ======================= *@
+@if (TempData["ConnectedAccountsMessage"] != null)
+{
+    <div class="alert ch-alert ch-alert-success alert-dismissible fade show"
+         role="alert">
+
+        <i class="fas fa-circle-check"></i>
+
+        <span>@TempData["ConnectedAccountsMessage"]</span>
+
+        <button type="button"
+                class="btn-close"
+                data-bs-dismiss="alert"
+                aria-label="Close">
+        </button>
+    </div>
+}
+
+@if (TempData["ConnectedAccountsError"] != null)
+{
+    <div class="alert ch-alert ch-alert-danger alert-dismissible fade show"
+         role="alert">
+
+        <i class="fas fa-circle-exclamation"></i>
+
+        <span>@TempData["ConnectedAccountsError"]</span>
+
+        <button type="button"
+                class="btn-close"
+                data-bs-dismiss="alert"
+                aria-label="Close">
+        </button>
+    </div>
+}
+
+@* =====================================
+    PROFILE HERO
+    ===================================== *@
+
 <section class="ch-panel ch-profile-hero">
+
     <div class="ch-profile-banner"></div>
 
     <div class="ch-profile-hero-body">
-        <div class="ch-profile-avatar" aria-hidden="true">@initials</div>
+
+        <div class="ch-profile-avatar" aria-hidden="true">
+            @initials
+        </div>
 
         <div class="ch-profile-hero-info">
+
             <h3>@fullName</h3>
+
             <p>@Model.EmailAddress</p>
+
             <div class="ch-chips">
-                <span class="ch-chip ch-chip-blue"><i class="fas fa-user-tag"></i> @Model.AccountType account</span>
+
+                <span class="ch-chip ch-chip-blue">
+                    <i class="fas fa-user-tag"></i>
+                    @Model.AccountType account
+                </span>
+
                 @if (Model.IsEmailVerified)
                 {
-                    <span class="ch-chip ch-chip-green"><i class="fas fa-circle-check"></i> Email verified</span>
+                    <span class="ch-chip ch-chip-green">
+                        <i class="fas fa-circle-check"></i>
+                        Email verified
+                    </span>
                 }
                 else
                 {
-                    <span class="ch-chip ch-chip-amber"><i class="fas fa-triangle-exclamation"></i> Email not verified</span>
+                    <span class="ch-chip ch-chip-amber">
+                        <i class="fas fa-triangle-exclamation"></i>
+                        Email not verified
+                    </span>
                 }
+
                 @if (Model.IsActive)
                 {
-                    <span class="ch-chip ch-chip-green"><i class="fas fa-circle"></i> Active</span>
+                    <span class="ch-chip ch-chip-green">
+                        <i class="fas fa-circle"></i>
+                        Active
+                    </span>
                 }
                 else
                 {
-                    <span class="ch-chip ch-chip-red"><i class="fas fa-circle"></i> Inactive</span>
+                    <span class="ch-chip ch-chip-red">
+                        <i class="fas fa-circle"></i>
+                        Inactive
+                    </span>
                 }
+
+                @if (googleConnected)
+                {
+                    <span class="ch-chip ch-chip-green">
+                        <i class="fas fa-link"></i>
+                        Google connected
+                    </span>
+                }
+
             </div>
+
         </div>
 
         <div class="ch-profile-hero-meta">
+
             <span>Member since</span>
-            <strong>@Model.CreatedAt.ToString("dd MMMM yyyy")</strong>
+
+            <strong>
+                @Model.CreatedAt.ToString("dd MMMM yyyy")
+            </strong>
+
         </div>
+
     </div>
+
 </section>
 
 <div class="row g-4">
 
-    @* ======================= LEFT: EDITABLE FORM ======================= *@
+    @* =====================================
+        LEFT COLUMN - EDITABLE PROFILE
+        ===================================== *@
+
     <div class="col-xl-8">
 
-        <form method="post" action="@Url.Action("Profile", "CustomerDashboard")" id="profileForm" novalidate
+        <form method="post"
+              action="@Url.Action("Profile", "CustomerDashboard")"
+              id="profileForm"
+              novalidate
               data-has-errors="@(ViewData.ModelState.IsValid ? "false" : "true")">
 
             @Html.AntiForgeryToken()
 
             @if (!ViewData.ModelState.IsValid)
             {
-                <div class="alert ch-alert ch-alert-danger" role="alert">
+                <div class="alert ch-alert ch-alert-danger"
+                     role="alert">
+
                     <i class="fas fa-circle-exclamation"></i>
+
                     <div>
-                        <strong>Please fix the following before saving:</strong>
+                        <strong>
+                            Please fix the following before saving:
+                        </strong>
+
                         <ul>
                             @foreach (var state in ViewData.ModelState.Values)
                             {
@@ -100,229 +312,668 @@
                             }
                         </ul>
                     </div>
+
                 </div>
             }
 
-            @* ---------- Personal information ---------- *@
+            @* =====================================
+                PERSONAL INFORMATION
+                ===================================== *@
+
             <section class="ch-panel ch-form-section">
+
                 <div class="ch-section-head">
-                    <span class="ch-section-icon"><i class="fas fa-user"></i></span>
+
+                    <span class="ch-section-icon">
+                        <i class="fas fa-user"></i>
+                    </span>
+
                     <div>
                         <h4>Personal information</h4>
                         <p>Update your basic personal details.</p>
                     </div>
+
                 </div>
 
                 <div class="row g-3">
+
                     <div class="col-md-6">
-                        @Html.LabelFor(m => m.FirstName, "First name", new { @class = "form-label" })
-                        @Html.TextBoxFor(m => m.FirstName, new { @class = "form-control" + inv("FirstName"), placeholder = "Enter your first name", autocomplete = "given-name" })
-                        @Html.ValidationMessageFor(m => m.FirstName, "", new { @class = "ch-field-error" })
+
+                        @Html.LabelFor(
+                                      m => m.FirstName,
+                                      "First name",
+                                      new { @class = "form-label" })
+
+                        @Html.TextBoxFor(
+                                      m => m.FirstName,
+                                      new
+                                      {
+                                          @class = "form-control" + inv("FirstName"),
+                                          placeholder = "Enter your first name",
+                                          autocomplete = "given-name"
+                                      })
+
+                        @Html.ValidationMessageFor(
+                                      m => m.FirstName,
+                                      "",
+                                      new { @class = "ch-field-error" })
+
                     </div>
 
                     <div class="col-md-6">
-                        @Html.LabelFor(m => m.LastName, "Last name", new { @class = "form-label" })
-                        @Html.TextBoxFor(m => m.LastName, new { @class = "form-control" + inv("LastName"), placeholder = "Enter your last name", autocomplete = "family-name" })
-                        @Html.ValidationMessageFor(m => m.LastName, "", new { @class = "ch-field-error" })
+
+                        @Html.LabelFor(
+                                      m => m.LastName,
+                                      "Last name",
+                                      new { @class = "form-label" })
+
+                        @Html.TextBoxFor(
+                                      m => m.LastName,
+                                      new
+                                      {
+                                          @class = "form-control" + inv("LastName"),
+                                          placeholder = "Enter your last name",
+                                          autocomplete = "family-name"
+                                      })
+
+                        @Html.ValidationMessageFor(
+                                      m => m.LastName,
+                                      "",
+                                      new { @class = "ch-field-error" })
+
                     </div>
 
                     <div class="col-md-6">
-                        @Html.LabelFor(m => m.EmailAddress, "Email address", new { @class = "form-label" })
+
+                        @Html.LabelFor(
+                                      m => m.EmailAddress,
+                                      "Email address",
+                                      new { @class = "form-label" })
+
                         <div class="ch-locked">
-                            @Html.TextBoxFor(m => m.EmailAddress, new { @class = "form-control", @readonly = "readonly" })
-                            <i class="fas fa-lock" title="This field is locked"></i>
+
+                            @Html.TextBoxFor(
+                                          m => m.EmailAddress,
+                                          new
+                                          {
+                                              @class = "form-control",
+                                              @readonly = "readonly"
+                                          })
+
+                            <i class="fas fa-lock"
+                               title="This field is locked"></i>
+
                         </div>
-                        <div class="ch-help">Your registered email address cannot be changed here.</div>
+
+                        <div class="ch-help">
+                            Your registered email address cannot
+                            be changed here.
+                        </div>
+
                     </div>
 
                     <div class="col-md-6">
-                        @Html.LabelFor(m => m.PhoneNumber, "Phone number", new { @class = "form-label" })
-                        @Html.TextBoxFor(m => m.PhoneNumber, new { @class = "form-control" + inv("PhoneNumber"), type = "tel", placeholder = "082 123 4567", autocomplete = "tel" })
-                        @Html.ValidationMessageFor(m => m.PhoneNumber, "", new { @class = "ch-field-error" })
+
+                        @Html.LabelFor(
+                                      m => m.PhoneNumber,
+                                      "Phone number",
+                                      new { @class = "form-label" })
+
+                        @Html.TextBoxFor(
+                                      m => m.PhoneNumber,
+                                      new
+                                      {
+                                          @class = "form-control" + inv("PhoneNumber"),
+                                          type = "tel",
+                                          placeholder = "082 123 4567",
+                                          autocomplete = "tel"
+                                      })
+
+                        @Html.ValidationMessageFor(
+                                      m => m.PhoneNumber,
+                                      "",
+                                      new { @class = "ch-field-error" })
+
                     </div>
+
                 </div>
+
             </section>
 
-            @* ---------- Organisation information (business accounts only) ---------- *@
+            @* =====================================
+                ORGANISATION INFORMATION
+                ===================================== *@
+
             @if (isBusiness)
             {
                 <section class="ch-panel ch-form-section">
+
                     <div class="ch-section-head">
-                        <span class="ch-section-icon"><i class="fas fa-building"></i></span>
+
+                        <span class="ch-section-icon">
+                            <i class="fas fa-building"></i>
+                        </span>
+
                         <div>
                             <h4>Organisation information</h4>
                             <p>Manage your business account details.</p>
                         </div>
+
                     </div>
 
                     <div class="row g-3">
+
                         <div class="col-md-6">
-                            @Html.LabelFor(m => m.OrganisationName, "Organisation name", new { @class = "form-label" })
-                            @Html.TextBoxFor(m => m.OrganisationName, new { @class = "form-control" + inv("OrganisationName"), placeholder = "Enter organisation name", autocomplete = "organization" })
-                            @Html.ValidationMessageFor(m => m.OrganisationName, "", new { @class = "ch-field-error" })
+
+                            @Html.LabelFor(
+                                          m => m.OrganisationName,
+                                          "Organisation name",
+                                          new { @class = "form-label" })
+
+                            @Html.TextBoxFor(
+                                          m => m.OrganisationName,
+                                          new
+                                          {
+                                              @class = "form-control" + inv("OrganisationName"),
+                                              placeholder = "Enter organisation name",
+                                              autocomplete = "organization"
+                                          })
+
+                            @Html.ValidationMessageFor(
+                                          m => m.OrganisationName,
+                                          "",
+                                          new { @class = "ch-field-error" })
+
                         </div>
+
                     </div>
+
                 </section>
             }
 
-            @* ---------- Hosting preferences ---------- *@
+            @* =====================================
+                HOSTING PREFERENCES
+                ===================================== *@
+
             <section class="ch-panel ch-form-section">
+
                 <div class="ch-section-head">
-                    <span class="ch-section-icon"><i class="fas fa-sliders"></i></span>
+
+                    <span class="ch-section-icon">
+                        <i class="fas fa-sliders"></i>
+                    </span>
+
                     <div>
                         <h4>Hosting preferences</h4>
                         <p>Tell us how you intend to use CloudHub.</p>
                     </div>
+
                 </div>
 
                 <div class="row g-3">
+
                     <div class="col-md-6">
-                        @Html.LabelFor(m => m.PrimaryUse, "Primary use", new { @class = "form-label" })
-                        @Html.DropDownListFor(m => m.PrimaryUse,
-                                 new SelectList(new[] { "Web Hosting", "Application Hosting", "Database Hosting", "Development and Testing", "Learning and Education", "Other" }, Model.PrimaryUse),
-                                 "Select primary use", new { @class = "form-select" })
+
+                        @Html.LabelFor(
+                                      m => m.PrimaryUse,
+                                      "Primary use",
+                                      new { @class = "form-label" })
+
+                        @Html.DropDownListFor(
+                                      m => m.PrimaryUse,
+                                      new SelectList(
+                                          new[]
+                                          {
+                                    "Web Hosting",
+                                    "Application Hosting",
+                                    "Database Hosting",
+                                    "Development and Testing",
+                                    "Learning and Education",
+                                    "Other"
+                  },
+                                          Model.PrimaryUse),
+                                      "Select primary use",
+                                      new { @class = "form-select" })
+
                     </div>
 
                     <div class="col-md-6">
-                        @Html.LabelFor(m => m.PreferredTechnology, "Preferred technology", new { @class = "form-label" })
-                        @Html.DropDownListFor(m => m.PreferredTechnology,
-                                 new SelectList(new[] { "ASP.NET / .NET", "PHP", "Java", "Python", "Node.js", "Other" }, Model.PreferredTechnology),
-                                 "Select preferred technology", new { @class = "form-select" })
+
+                        @Html.LabelFor(
+                                      m => m.PreferredTechnology,
+                                      "Preferred technology",
+                                      new { @class = "form-label" })
+
+                        @Html.DropDownListFor(
+                                      m => m.PreferredTechnology,
+                                      new SelectList(
+                                          new[]
+                                          {
+                                    "ASP.NET / .NET",
+                                    "PHP",
+                                    "Java",
+                                    "Python",
+                                    "Node.js",
+                                    "Other"
+                  },
+                                          Model.PreferredTechnology),
+                                      "Select preferred technology",
+                                      new { @class = "form-select" })
+
                     </div>
 
                     <div class="col-md-6">
-                        @Html.LabelFor(m => m.PreferredDeploymentMethod, "Preferred deployment method", new { @class = "form-label" })
-                        @Html.DropDownListFor(m => m.PreferredDeploymentMethod,
-                                 new SelectList(new[] { "GitHub Integration", "ZIP Upload", "Visual Studio Publishing", "CI/CD Pipeline", "Not Sure Yet" }, Model.PreferredDeploymentMethod),
-                                 "Select deployment method", new { @class = "form-select" })
+
+                        @Html.LabelFor(
+                                      m => m.PreferredDeploymentMethod,
+                                      "Preferred deployment method",
+                                      new { @class = "form-label" })
+
+                        @Html.DropDownListFor(
+                                      m => m.PreferredDeploymentMethod,
+                                      new SelectList(
+                                          new[]
+                                          {
+                                    "GitHub Integration",
+                                    "ZIP Upload",
+                                    "Visual Studio Publishing",
+                                    "CI/CD Pipeline",
+                                    "Not Sure Yet"
+                  },
+                                          Model.PreferredDeploymentMethod),
+                                      "Select deployment method",
+                                      new { @class = "form-select" })
+
                     </div>
+
                 </div>
+
             </section>
 
-            @* ---------- Sticky save bar ---------- *@
+            @* =====================================
+                SAVE CHANGES
+                ===================================== *@
+
             <div class="ch-savebar">
-                <span class="ch-savebar-status" id="saveStatus" aria-live="polite">
-                    <i class="fas fa-circle-check"></i> All changes saved
+
+                <span class="ch-savebar-status"
+                      id="saveStatus"
+                      aria-live="polite">
+
+                    <i class="fas fa-circle-check"></i>
+                    All changes saved
+
                 </span>
+
                 <div class="ch-savebar-actions">
-                    <a href="@Url.Action("Index", "CustomerDashboard")" class="ch-btn ch-btn-light">Cancel</a>
-                    <button type="button" class="ch-btn ch-btn-light" id="discardBtn" hidden>Discard changes</button>
-                    <button type="submit" class="ch-btn ch-btn-primary" id="saveBtn" disabled>
-                        <i class="fas fa-floppy-disk"></i> Save changes
+
+                    <a href="@Url.Action("Index", "CustomerDashboard")"
+                       class="ch-btn ch-btn-light">
+                        Cancel
+                    </a>
+
+                    <button type="button"
+                            class="ch-btn ch-btn-light"
+                            id="discardBtn"
+                            hidden>
+                        Discard changes
                     </button>
+
+                    <button type="submit"
+                            class="ch-btn ch-btn-primary"
+                            id="saveBtn"
+                            disabled>
+
+                        <i class="fas fa-floppy-disk"></i>
+                        Save changes
+
+                    </button>
+
                 </div>
+
             </div>
+
         </form>
+
     </div>
 
-    @* ======================= RIGHT: READ-ONLY CARDS ======================= *@
+    @* =====================================
+        RIGHT COLUMN
+        ===================================== *@
+
     <div class="col-xl-4">
 
+        @* =====================================
+            ACCOUNT DETAILS
+            ===================================== *@
+
         <section class="ch-panel ch-side-card">
-            <h4><i class="fas fa-id-card"></i> Account details</h4>
+
+            <h4>
+                <i class="fas fa-id-card"></i>
+                Account details
+            </h4>
+
             <dl class="ch-details">
+
                 <dt>Account type</dt>
                 <dd>@Model.AccountType</dd>
 
                 <dt>Account status</dt>
+
                 <dd>
                     @if (Model.IsActive)
                     {
-                        <span class="ch-chip ch-chip-green">Active</span>
+                        <span class="ch-chip ch-chip-green">
+                            Active
+                        </span>
                     }
                     else
                     {
-                        <span class="ch-chip ch-chip-red">Inactive</span>
+                        <span class="ch-chip ch-chip-red">
+                            Inactive
+                        </span>
                     }
                 </dd>
 
                 <dt>Registered</dt>
-                <dd>@Model.CreatedAt.ToString("dd MMMM yyyy")</dd>
+
+                <dd>
+                    @Model.CreatedAt.ToString("dd MMMM yyyy")
+                </dd>
 
                 <dt>Email verification</dt>
+
                 <dd>
                     @if (Model.IsEmailVerified)
                     {
-                        <span class="ch-chip ch-chip-green">Verified</span>
+                        <span class="ch-chip ch-chip-green">
+                            Verified
+                        </span>
                     }
                     else
                     {
-                        <span class="ch-chip ch-chip-amber">Not verified</span>
+                        <span class="ch-chip ch-chip-amber">
+                            Not verified
+                        </span>
                     }
                 </dd>
+
             </dl>
+
         </section>
 
+        @* =====================================
+            SECURITY
+            ===================================== *@
+
         <section class="ch-panel ch-side-card">
-            <h4><i class="fas fa-shield-halved"></i> Security</h4>
-            <p class="ch-side-text">Keep your account safe with a strong, unique password.</p>
-            <button type="button" class="ch-btn ch-btn-outline ch-btn-block" disabled>
-                <i class="fas fa-key"></i> Change password <small class="ch-soon">Soon</small>
-            </button>
+
+            <h4>
+                <i class="fas fa-shield-halved"></i>
+                Security
+            </h4>
+
+            <p class="ch-side-text">
+                Keep your account safe with a strong,
+                unique password.
+            </p>
+
+            <a href="@Url.Action("Index", "AccountSecurity")"
+               class="ch-btn ch-btn-outline ch-btn-block">
+                <i class="fas fa-key"></i>
+                @(Model.HasLocalPassword ? "Change password" : "Create password")
+            </a>
+
+        </section>
+
+        @* =====================================
+            CONNECTED ACCOUNTS
+            ===================================== *@
+
+        <section class="ch-panel ch-side-card">
+
+            <h4>
+                <i class="fas fa-link"></i>
+                Connected accounts
+            </h4>
+
+            <p class="ch-side-text">
+                Connect external accounts to make
+                signing in to CloudHub easier.
+            </p>
+
+            <div class="ch-connected-account">
+
+                <div class="ch-connected-header">
+
+                    <div class="ch-google-icon"
+                         aria-hidden="true">
+                        G
+                    </div>
+
+                    <div>
+
+                        <span class="ch-connected-name">
+                            Google
+                        </span>
+
+                        @if (googleConnected)
+                        {
+                            <span class="ch-connected-status connected">
+
+                                <i class="fas fa-circle-check"></i>
+                                Connected
+
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="ch-connected-status">
+
+                                <i class="fas fa-circle-minus"></i>
+                                Not connected
+
+                            </span>
+                        }
+
+                    </div>
+
+                </div>
+
+                @if (googleConnected)
+                {
+                    <div class="ch-connected-notice">
+
+                        <i class="fas fa-circle-check"></i>
+
+                        Your Google account is connected
+                        to CloudHub.
+
+                    </div>
+
+                    <div class="ch-connected-info">
+
+                        <i class="fas fa-shield-halved"></i>
+
+                        You can use Google to sign in
+                        to your existing CloudHub account.
+
+                    </div>
+                }
+                else
+                {
+                    <p class="ch-connected-description">
+                        Connect your Google account to
+                        sign in without entering your
+                        CloudHub password.
+                    </p>
+
+                    using (Html.BeginForm(
+                        "ConnectGoogle",
+                        "ConnectedAccounts",
+                        FormMethod.Post))
+                    {
+                        @Html.AntiForgeryToken()
+
+                        <button type="submit"
+                                class="ch-btn ch-btn-outline ch-btn-block">
+
+                            <i class="fas fa-link"></i>
+                            Connect Google
+
+                        </button>
+                    }
+
+                    <div class="ch-connected-info">
+
+                        <i class="fas fa-circle-info"></i>
+
+                        For security, your Google email
+                        must match your registered
+                        CloudHub email address.
+
+                    </div>
+                }
+
+            </div>
+
         </section>
 
     </div>
+
 </div>
 
+@* =====================================
+    PROFILE FORM JAVASCRIPT
+    ===================================== *@
+
 @section scripts {
+
     <script>
         (function () {
+
             var form = document.getElementById('profileForm');
             var saveBtn = document.getElementById('saveBtn');
             var discardBtn = document.getElementById('discardBtn');
             var status = document.getElementById('saveStatus');
+
+            if (!form || !saveBtn || !discardBtn || !status) {
+                return;
+            }
+
             var submitting = false;
 
-            // Snapshot of every editable field, used to detect unsaved changes
+            // Store original editable values.
             function snapshot() {
+
                 return Array.prototype.slice.call(form.elements)
                     .filter(function (el) {
-                        return el.name && !el.readOnly && el.type !== 'submit' && el.type !== 'button' &&
+
+                        return el.name &&
+                            !el.readOnly &&
+                            el.type !== 'submit' &&
+                            el.type !== 'button' &&
                             el.name !== '__RequestVerificationToken';
+
                     })
-                    .map(function (el) { return el.name + '=' + el.value; })
+                    .map(function (el) {
+
+                        return el.name + '=' + el.value;
+
+                    })
                     .join('&');
             }
 
             var initial = snapshot();
-            var forceDirty = form.getAttribute('data-has-errors') === 'true';
 
+            var forceDirty =
+                form.getAttribute('data-has-errors') === 'true';
+
+            // Detect unsaved changes.
             function refresh() {
-                var dirty = forceDirty || snapshot() !== initial;
+
+                var dirty =
+                    forceDirty || snapshot() !== initial;
+
                 saveBtn.disabled = !dirty;
                 discardBtn.hidden = !dirty;
-                status.className = 'ch-savebar-status' + (dirty ? ' dirty' : '');
+
+                status.className =
+                    'ch-savebar-status' +
+                    (dirty ? ' dirty' : '');
+
                 status.innerHTML = dirty
                     ? '<i class="fas fa-circle-exclamation"></i> You have unsaved changes'
                     : '<i class="fas fa-circle-check"></i> All changes saved';
             }
 
-            form.addEventListener('input', function () { forceDirty = false; refresh(); });
-            form.addEventListener('change', function () { forceDirty = false; refresh(); });
+            form.addEventListener('input', function () {
 
-            discardBtn.addEventListener('click', function () {
-                form.reset();
                 forceDirty = false;
-                document.querySelectorAll('.is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); });
                 refresh();
+
             });
 
+            form.addEventListener('change', function () {
+
+                forceDirty = false;
+                refresh();
+
+            });
+
+            // Discard changes.
+            discardBtn.addEventListener('click', function () {
+
+                form.reset();
+
+                forceDirty = false;
+
+                document.querySelectorAll('.is-invalid')
+                    .forEach(function (el) {
+
+                        el.classList.remove('is-invalid');
+
+                    });
+
+                refresh();
+
+            });
+
+            // Prevent duplicate submissions.
             form.addEventListener('submit', function () {
+
                 submitting = true;
+
                 saveBtn.disabled = true;
-                saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+                saveBtn.innerHTML =
+                    '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
             });
 
+            // Warn before leaving with unsaved changes.
             window.addEventListener('beforeunload', function (e) {
-                if (!submitting && (forceDirty || snapshot() !== initial)) {
+
+                if (!submitting &&
+                    (forceDirty || snapshot() !== initial)) {
+
                     e.preventDefault();
                     e.returnValue = '';
+
                 }
+
             });
 
-            window.addEventListener('pageshow', function () { submitting = false; });
+            window.addEventListener('pageshow', function () {
+
+                submitting = false;
+
+            });
 
             refresh();
+
         })();
     </script>
+
 }

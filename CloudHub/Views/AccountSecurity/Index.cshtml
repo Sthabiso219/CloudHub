@@ -1,0 +1,167 @@
+﻿@model CloudHub.Models.ViewModels.AccountSecurityViewModel
+
+@{
+    ViewBag.Title = "Account Security";
+    ViewBag.TopbarLabel = "Account Security";
+    ViewBag.ActivePage = "profile";
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+}
+
+<link rel="stylesheet" href="@Url.Content("~/Content/cloudhub-account.css")" />
+
+<div class="acc-page">
+
+    <div class="acc-head">
+        <span class="acc-eyebrow">CLOUDHUB / SECURITY</span>
+        <h1>Account security</h1>
+        <p>Manage how you sign in to CloudHub and which accounts are connected.</p>
+    </div>
+
+    @if (TempData["SecuritySuccess"] != null)
+    {
+        <div class="acc-alert acc-alert-ok" role="status">
+            <i class="fas fa-circle-check"></i>
+            <span>@TempData["SecuritySuccess"]</span>
+        </div>
+    }
+
+    @if (TempData["SecurityError"] != null)
+    {
+        <div class="acc-alert acc-alert-bad" role="alert">
+            <i class="fas fa-circle-exclamation"></i>
+            <span>@TempData["SecurityError"]</span>
+        </div>
+    }
+
+    <div class="acc-stagger">
+
+        @* ---------- Email ---------- *@
+        <div class="acc-card">
+            <div class="acc-card-head">
+                <div class="acc-card-head-icon"><i class="fas fa-envelope"></i></div>
+                <div>
+                    <h2>Email address</h2>
+                    <p>Used to sign in and for account notifications.</p>
+                </div>
+            </div>
+            <div class="acc-card-body">
+                <div class="acc-row">
+                    <span class="acc-row-label">Registered email</span>
+                    <span class="acc-row-value">@Model.EmailAddress</span>
+                </div>
+            </div>
+        </div>
+
+        @* ---------- Password ---------- *@
+        <div class="acc-card">
+            <div class="acc-card-head">
+                <div class="acc-card-head-icon"><i class="fas fa-key"></i></div>
+                <div>
+                    <h2>Password security</h2>
+                    <p>Control how you authenticate with CloudHub.</p>
+                </div>
+            </div>
+            <div class="acc-card-body">
+                @if (Model.HasLocalPassword)
+                {
+                    <div class="acc-row">
+                        <span class="acc-row-label">CloudHub password</span>
+                        <span class="acc-pill acc-pill-ok"><i class="fas fa-check"></i> Configured</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="acc-row">
+                        <span class="acc-row-label">CloudHub password</span>
+                        <span class="acc-pill acc-pill-muted">Not set — signed in with Google</span>
+                    </div>
+                }
+            </div>
+            <div class="acc-card-foot">
+                @if (Model.HasLocalPassword)
+                {
+                    <a href="@Url.Action("ChangePassword", "AccountSecurity")" class="acc-btn acc-btn-primary">
+                        <i class="fas fa-lock"></i> Change password
+                    </a>
+                }
+                else
+                {
+                    using (Html.BeginForm("StartPasswordSetup", "AccountSecurity", FormMethod.Post, new { id = "startPwForm" }))
+                    {
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="acc-btn acc-btn-primary" id="startPwBtn">
+                            <span class="acc-spinner" aria-hidden="true"></span>
+                            <i class="fas fa-plus"></i>
+                            <span>Create password</span>
+                        </button>
+                    }
+                }
+            </div>
+        </div>
+
+        @* ---------- Connected accounts ---------- *@
+        <div class="acc-card">
+            <div class="acc-card-head">
+                <div class="acc-card-head-icon"><i class="fas fa-link"></i></div>
+                <div>
+                    <h2>Connected accounts</h2>
+                    <p>Third-party sign-in providers linked to CloudHub.</p>
+                </div>
+            </div>
+            <div class="acc-card-body">
+                <div class="acc-connect-row">
+                    <div class="acc-connect-icon">G</div>
+                    <div class="acc-connect-text">
+                        <strong>Google</strong>
+                        @if (Model.IsGoogleConnected)
+                        {
+                            <span>Connected — @Model.GoogleEmail</span>
+                        }
+                        else
+                        {
+                            <span>Not connected</span>
+                        }
+                    </div>
+                    @if (Model.IsGoogleConnected)
+                    {
+                        <span class="acc-pill acc-pill-ok"><i class="fas fa-check"></i> Connected</span>
+                    }
+                    else
+                    {
+                        <span class="acc-pill acc-pill-muted">Not connected</span>
+                    }
+                </div>
+            </div>
+            <div class="acc-card-foot">
+                <a href="@Url.Action("Profile", "CustomerDashboard")" class="acc-btn acc-btn-ghost">
+                    Manage on profile page <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="acc-actions">
+        <a href="@Url.Action("Index", "CustomerDashboard")" class="acc-btn acc-btn-ghost">
+            <i class="fas fa-arrow-left"></i> Back to dashboard
+        </a>
+    </div>
+</div>
+
+@section scripts {
+    <script>(function () {
+            var form = document.getElementById('startPwForm');
+            var btn = document.getElementById('startPwBtn');
+            if (!form || !btn) { return; }
+
+            form.addEventListener('submit', function () {
+                btn.classList.add('is-loading');
+                btn.setAttribute('aria-busy', 'true');
+            });
+
+            window.addEventListener('pageshow', function () {
+                btn.classList.remove('is-loading');
+                btn.removeAttribute('aria-busy');
+            });
+        })();</script>
+}
